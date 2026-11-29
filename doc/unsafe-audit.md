@@ -1,8 +1,10 @@
 # Rust unsafe-boundary audit
 
-Audit record; last reconciled with the source on 2026-11-02 at
-ffcd889. Not covered: the unsafe blocks in src/uncommitted.rs (2) and
-src/batch/uncommitted.rs (3), added after this audit.
+Audit record; last reconciled with the source on 2026-11-29 at
+27bfab8 (vendored C at c708b56). The reconciliation covers every unsafe
+block, unsafe impl and unsafe fn in `src/`, `examples/` and `tests/`,
+including the sites added after the previous reconciliation (2026-11-02,
+ffcd889). See "Reconciliation 2026-11-29" below.
 
 This records the original audit and subsequent fixes, **not a declaration that
 the crate is fully sound**. Resolution of the listed findings is limited to
@@ -102,7 +104,9 @@ Both latency examples reject message sizes below six before starting runtimes,
 server threads, or queues. Probe construction independently enforces the same
 minimum with a release-active assertion. Request and shutdown encoding now use
 safe byte-slice writes; the packed header structs and all four pointer casts
-are removed. The six-byte big-endian wire format is unchanged.
+are removed. The six-byte header layout was unchanged by the fix. (Its byte
+order was later made little-endian, matching the C examples; that does not
+affect the bounds argument.)
 
 Each example has tests covering constructor rejection for sizes zero through
 five and exact request/shutdown bytes at sizes six and 64, including untouched
@@ -126,7 +130,69 @@ cycles and overlapping acquisitions. Explicit clones remain usable after the
 original handle drops. Before the fix, both tests observed one leaked caller
 reference after the first cycle. Both pass with debug and release libraries.
 
-## Changed-file manifest
+## Reconciliation 2026-11-29
+
+Scope: a review of what changed since ffcd889, not a fresh exhaustive audit.
+
+- **Sites read.** The five unsafe blocks in `src/uncommitted.rs` and
+  `src/batch/uncommitted.rs` (not covered before); the sites added since
+  ffcd889 in both archivers (`archivable`, the `archivable_files` listing
+  loop, `reclaim_files`) and the `append_remaining_from` test in
+  `src/batch/batch_appender.rs`; every `Drop` implementation and the runtime
+  field each participant keeps; the three `unsafe impl Send/Sync` pairs; the
+  layout tests in `tests/ffi_layout.rs`.
+- **Arguments checked.** The listing loop copies each `strdup` string into
+  Rust before its single `libc::free`, and re-lists with a doubled array until
+  the result comes back short. `reclaim_files` passes `CString` pointers that
+  outlive the call; C only reads them. The uncommitted iterators yield
+  slices that borrow one step of an iterator that itself borrows the appender
+  exclusively. Each participant's `Drop` closes the C handle before its
+  runtime clone drops (fields drop after `Drop::drop` returns). The batch
+  writer's `Drop` discards an unconsumed batch and never completes it.
+- **Result.** No new finding. The resolved findings above still hold.
+
+### Enforcement
+
+CI runs, in the `Rust tests` jobs (x86-64 and arm64):
+
+    cargo clippy --locked --all-targets -- -A clippy::all \
+      -D clippy::undocumented_unsafe_blocks -D clippy::missing_safety_doc \
+      -D unsafe_op_in_unsafe_fn
+
+It fails if an unsafe block or impl has no `// SAFETY:` comment, an unsafe
+fn has no `# Safety` section, or an unsafe operation inside an unsafe fn is
+not wrapped in an `unsafe` block. It checks that a justification exists, not
+that it is correct; review still does that.
+
+### Dynamic check
+
+Miri cannot execute the C library, and every source file with an unsafe block
+calls it, so Miri would exercise none of the unsafe code. Instead the test
+binaries were run under Valgrind memcheck (3.22, `--fair-sched=yes
+--error-exitcode=99`), at 27bfab8, debug profile, rustc 1.97:
+
+- 24 test binaries, 164 tests: 0 errors. Doc-tests were not run under
+  Valgrind.
+- The binaries whose tests run in child processes (`archiver_runtime`,
+  `mapper_panic`, `runtime_singleton`, `cross_process`) were also run with
+  `--trace-children=yes`, skipping the compilers and build tools that some
+  of them start: 0 errors in every traced process.
+- Canary: moving `CStr::from_ptr` after `libc::free` in
+  `IndexedArchiver::archivable_files` made memcheck fail (21 invalid reads,
+  reported at that line).
+
+`--fair-sched=yes` matters: Valgrind runs one thread at a time, and with its
+default scheduler a test that spins on a zero-timeout poll can starve the
+mapper thread it waits for and miss its 5-second deadline
+(`poller::tests::test_poll_header_timeout_is_error_not_eos` failed 2 of 6 runs,
+with no memcheck error). With fair scheduling it passed 6 of 6.
+
+Limits: Valgrind runs one thread at a time, so it does not test races (the C
+suite runs under ThreadSanitizer); leaks were not checked; release builds
+were not run; it detects misuse of heap and mapped memory that the tests
+reach, not paths they do not reach.
+
+## Changed-file manifest (original audit)
 
 - `AGENTS.md`, this report.
 - `src/appender.rs`, `src/archiver.rs`, `src/poller.rs`, `src/reader.rs`,

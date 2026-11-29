@@ -42,6 +42,7 @@ jobs:
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable branch; version set by toolchain input
         with:
           toolchain: 1.99.1
+          components: clippy
       - name: CAND-55 hygiene wipe
         shell: bash
         run: |
@@ -51,6 +52,16 @@ jobs:
         run: cargo test --no-fail-fast
       - name: Binding coverage gate (every public binding method directly tested)
         run: bash c/scripts/check_binding_coverage.sh --rust .
+      # Fails if any unsafe block, unsafe impl or unsafe fn lacks its SAFETY
+      # comment / Safety section (doc/unsafe-audit.md). It checks that the
+      # justification exists, not that it is right.
+      - name: Unsafe justification lint (clippy)
+        run: >-
+          cargo clippy --locked --all-targets --
+          -A clippy::all
+          -D clippy::undocumented_unsafe_blocks
+          -D clippy::missing_safety_doc
+          -D unsafe_op_in_unsafe_fn
 
   package:
     name: Package (crate)${{ matrix.suffix }}
