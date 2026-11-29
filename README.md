@@ -61,6 +61,14 @@ The bindings provide ownership and error handling around the C API:
   `ReadResult`: `Available(message)`, `EndOfStream` (not yet written —
   it may appear later) or `Archived` (below the queue's start index —
   it will not). Failures stay in `Err(MmapError)`.
+- **Poll outcomes are typed too.** `poll` on both pollers returns
+  `Ok(PollResult)`: `Advanced` (a message was handled and the cursor moved
+  on), `EndOfStream` (nothing new yet — poll again), `Stopped` or
+  `Retreated` (your handler's `NextMove`), or `Archived` (the cursor is
+  below the start index; it stays there until you move it — guide
+  chapter 6). Failures, including `Corrupt`, are `Err(MmapError)`. A
+  consumer loop polls until `EndOfStream` and then waits or spins;
+  `cargo doc --open` lists every type.
 
 None of this costs anything at runtime: the safety is in the types, and the
 generated code is the same FFI calls you would write by hand.
@@ -222,11 +230,14 @@ record being written when the crash happened keeps its full length, but its
 data may be partly written, and the library cannot tell it from a complete
 record. Validate each uncommitted record with your own check (a sequence
 number or checksum in the payload) before committing it. A record that is
-not committed is never removed, so it reappears in every later walk. On a
-batch lane, `join_completed_open_batch()` reports — once — the batch the
-rejoin completed after a crash; it reappears in later walks unreported.
-The contract and both recipes are in `doc/guide/05-crash-and-restart.md`
-in the mmapq repository.
+not committed is never removed, so it reappears in every later walk. The
+queue only provides the walk: a rejoin never commits anything, and what to
+commit, skip or append again is your code's decision. On a batch lane,
+`join_completed_open_batch()` reports — once — the batch the rejoin
+completed to staged (not committed) after a crash; it reappears in later
+walks unreported. The contract is in `doc/guide/05-crash-and-restart.md`
+and an example of a strictly ordered writer's restart at the end of
+`doc/guide/04-resequenced-commits.md`, both in the mmapq repository.
 
 ```rust
 use mmapq::{IndexedQueue, QueueConfig, Runtime};
