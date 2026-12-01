@@ -53,7 +53,8 @@ impl IndexedArchiver {
     /// The queue's meta is read on first use and cached on this archiver.
     /// Until the queue's first appender has written its files the answer is
     /// not determinable yet and the call returns `Err(FileNotFound)`,
-    /// `Err(NotReady)` or `Err(MapTimedOut)` — retry on this same archiver.
+    /// `Err(NotReady)`, `Err(MapTimedOut)` or `Err(OutOfMemory)` — retry on
+    /// this same archiver.
     /// Any other error is terminal and repeats on every later call.
     pub fn archivable(&self) -> Result<bool, MmapError> {
         let mut out: libc::c_int = 0;
@@ -88,6 +89,11 @@ impl IndexedArchiver {
     /// if the queue is not archivable: it was created with
     /// `archivable(false)`, and a queue keeps that setting when it is
     /// reopened with `archivable(true)`. `archivable()` tells which.
+    ///
+    /// While the queue cannot be opened the open's error is returned, as
+    /// from `archivable()`: `FileNotFound` before the queue is created,
+    /// `NotReady`, `MapTimedOut` or `OutOfMemory` (retry on this archiver),
+    /// or a terminal error. (Before 0.2.1 these were `InvalidArgument`.)
     pub fn archive_up_to_index(&mut self, index: i64) -> Result<(), MmapError> {
         // SAFETY: The owned, thread-confined handle is exclusively borrowed.
         // Its retained read runtime stays alive during lazy initialization and mapping.
