@@ -41,13 +41,37 @@ fn rlib_contains_bitcode(path: &std::path::Path) -> bool {
     }
 }
 
-fn check_reference_balance(name: &str) {
-    let dependencies = std::env::current_exe().unwrap().parent().unwrap().to_owned();
-    let library = std::fs::read_dir(&dependencies).unwrap()
+/// The mmapq rlib in this test's own `deps/` directory that the probe's rustc
+/// can link. Cargo keeps one rlib per configuration side by side (release with
+/// and without LTO, or the same build under an earlier toolchain). An rlib
+/// whose metadata names a different rustc cannot be linked by this one
+/// (E0514), so it is skipped. Among the rest an integration test cannot learn
+/// which one cargo built for it, so more than one is refused rather than
+/// guessed (a newest-mtime pick once handed the probe the other
+/// configuration's library).
+fn mmapq_rlib(dependencies: &std::path::Path) -> std::path::PathBuf {
+    let version = Command::new("rustc").arg("--version").output().unwrap();
+    assert!(version.status.success(), "rustc --version failed");
+    let version = String::from_utf8(version.stdout).unwrap().trim().to_owned();
+    let mut candidates: Vec<_> = std::fs::read_dir(dependencies).unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.file_name().unwrap().to_str().unwrap().starts_with("libmmapq-")
             && path.extension().is_some_and(|extension| extension == "rlib"))
-        .max_by_key(|path| std::fs::metadata(path).unwrap().modified().unwrap()).unwrap();
+        .filter(|path| std::fs::read(path).unwrap()
+            .windows(version.len()).any(|window| window == version.as_bytes()))
+        .collect();
+    candidates.sort();
+    assert!(candidates.len() == 1,
+        "expected exactly one libmmapq-*.rlib built by {version} in {}, found {}: {:?}; \
+         run `cargo clean -p mmapq` with this run's profile flags (e.g. --release), \
+         then re-run the tests",
+        dependencies.display(), candidates.len(), candidates);
+    candidates.pop().unwrap()
+}
+
+fn check_reference_balance(name: &str) {
+    let dependencies = std::env::current_exe().unwrap().parent().unwrap().to_owned();
+    let library = mmapq_rlib(&dependencies);
     let directory = std::env::temp_dir().join(format!(
         "mmapq-singleton-{name}-{}", std::process::id()
     ));
