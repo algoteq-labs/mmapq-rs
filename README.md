@@ -313,45 +313,45 @@ cargo test --test cross_process
 ## Performance
 
 The C library achieves ~280 ns median round-trip between two processes on
-isolated cores. In the 0.2.0 measurements the Rust wrapper's single-message
-median round-trip is within **1–3 ns** of the C library's in the same mode
-(one FFI call, closure dispatch and slice construction per message) — the
-safety layer is close to free.
+isolated cores. In the 0.2.1 measurements the Rust wrapper's single-message
+median round-trip is within **about 3 ns** of the C library's in the same
+mode, in either direction (one FFI call, closure dispatch and slice
+construction per message) — the safety layer is close to free.
 
 Quick verification (completes in seconds):
 
 ```bash
 rm -rf /tmp/request /tmp/response
-sleep 3
+sleep 10
 cargo run --release --example latency_bench -- 20000000 1000 64 --sync --oneline
-# BENCH: iterations=20000000 mean=337.9 min=177 p50=247 p90=293 p99=371 p99.9=1871 p99.99=9473 p99.999=4396458
+# BENCH: iterations=20000000 mean=340.2 min=177 p50=250 p90=276 p99=359 p99.9=1461 p99.99=8642 p99.999=4352305
 ```
 
 Reproduce the full benchmark on isolated cores (`isolcpus=5,7,9`):
 
 ```bash
 rm -rf /tmp/request /tmp/response
-sleep 3
+sleep 10
 cargo run --release --example latency_bench -- 20000000 1000 64 5 7 9 --oneline
-# BENCH: iterations=20000000 mean=278.4 min=173 p50=268 p90=325 p99=380 p99.9=1808 p99.99=6992 p99.999=15036
+# BENCH: iterations=20000000 mean=281.8 min=182 p50=269 p90=327 p99=378 p99.9=1575 p99.99=5160 p99.999=14763
 ```
 
 Batch queue benchmark (same options):
 
 ```bash
 rm -rf /tmp/request /tmp/response
-sleep 3
+sleep 10
 cargo run --release --example batch_latency_bench -- 20000000 1000 64 --sync --oneline
-# BENCH: iterations=20000000 mean=387.5 min=213 p50=298 p90=344 p99=429 p99.9=1760 p99.99=9914 p99.999=4295193
+# BENCH: iterations=20000000 mean=361.7 min=215 p50=266 p90=315 p99=406 p99.9=1601 p99.99=8982 p99.999=4316893
 ```
 
 Reproduce the full benchmark on isolated cores (`isolcpus=5,7,9`):
 
 ```bash
 rm -rf /tmp/request /tmp/response
-sleep 3
+sleep 10
 cargo run --release --example batch_latency_bench -- 20000000 1000 64 5 7 9 --oneline
-# BENCH: iterations=20000000 mean=404.0 min=221 p50=312 p90=353 p99=456 p99.9=1687 p99.99=8802 p99.999=4501173
+# BENCH: iterations=20000000 mean=293.4 min=217 p50=282 p90=333 p99=415 p99.9=1391 p99.99=5637 p99.999=14955
 ```
 
 The full suite (`./scripts/bench.sh`, `./scripts/batch_bench.sh`) runs
