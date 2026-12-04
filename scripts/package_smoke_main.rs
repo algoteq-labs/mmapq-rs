@@ -16,6 +16,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })?;
     }
     assert_eq!(got, vec![(0, b"one".to_vec()), (1, b"two".to_vec())]);
+    // mmapq::admin links from the package: the open appender's ID is taken.
+    let facts = mmapq::admin::inspect_appender_ids(&dir, "smoke")?;
+    assert!(facts[a.id() as usize].taken);
     drop(p);
     drop(a);
     drop(q);

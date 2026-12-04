@@ -1005,3 +1005,36 @@ extern "C" {
 
 // layout_tests deleted — BatchPayloadIterator is now opaque.
 // Struct layout is no longer load-bearing across the ABI.
+
+/* ── Appender-ID administration (c/tools/mmapq-ids) ─────────────────────────
+ * The operator module from c/tools/mmapq-ids/include/mmapq_appender_id_admin.h,
+ * compiled by build.rs. It links no queue code and never opens queue
+ * metadata; it returns 0 or a positive errno value. */
+
+pub const MMAPQ_APPENDER_ID_ADMIN_COUNT: usize = 256;
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MmapqAppenderIdFacts {
+    pub taken: c_int,
+    pub has_meta: c_int,
+    pub payload_files: u64,
+    pub payload_bytes: u64,
+    pub has_mtime: c_int,
+    pub latest_mtime: libc::time_t,
+}
+
+extern "C" {
+    pub fn mmapq_appender_id_admin_inspect(
+        directory: *const c_char,
+        queue: *const c_char,
+        facts: *mut MmapqAppenderIdFacts,
+    ) -> c_int;
+
+    pub fn mmapq_appender_id_admin_release(
+        directory: *const c_char,
+        queue: *const c_char,
+        id: libc::c_uint,
+        released: *mut c_int,
+    ) -> c_int;
+}

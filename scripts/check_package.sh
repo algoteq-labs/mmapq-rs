@@ -3,7 +3,8 @@
 #
 # Steps: list the packaged files, check them against the Cargo.toml include
 # whitelist, compare the packaged C sources with the files git tracks in c/
-# (either direction of drift fails), compare the packaged Rust sources with
+# (either direction of drift fails; the two mmapq::admin module files from
+# c/tools/mmapq-ids must be packaged), compare the packaged Rust sources with
 # the working tree, build the packaged crate, run a consumer smoke test from
 # the unpacked .crate, build the shipped examples from the package, and
 # publish-dry-run. Run from the repo root.
@@ -36,7 +37,7 @@ echo "PASS list"
 
 # 2. allowed: every packaged file is whitelisted
 offenders=$(grep -vE \
-    '^(\.cargo_vcs_info\.json|Cargo\.lock|Cargo\.toml|Cargo\.toml\.orig|LICENSE|README\.md|RELEASE-NOTES-[0-9.]+\.md|build\.rs|c/LICENSE)$|^src/.+\.rs$|^examples/[^/]+\.rs$|^c/src/.+\.(c|h)$|^c/include/.+\.h$' \
+    '^(\.cargo_vcs_info\.json|Cargo\.lock|Cargo\.toml|Cargo\.toml\.orig|LICENSE|README\.md|RELEASE-NOTES-[0-9.]+\.md|build\.rs|c/LICENSE)$|^src/.+\.rs$|^examples/[^/]+\.rs$|^c/src/.+\.(c|h)$|^c/include/.+\.h$|^c/tools/mmapq-ids/(src/mmapq_appender_id_admin\.c|include/mmapq_appender_id_admin\.h)$' \
     "$tmp/list" || true)
 [[ -z "$offenders" ]] || fail allowed "files outside the whitelist:
 $offenders"
@@ -49,6 +50,12 @@ if ! diff -u "$tmp/c-git" "$tmp/c-pkg" > "$tmp/c-diff"; then
     fail c-sources "packaged C files != git-tracked C files (git <, package >):
 $(cat "$tmp/c-diff")"
 fi
+# 3b. the appender-ID administration module (mmapq::admin): both files packaged
+for f in c/tools/mmapq-ids/src/mmapq_appender_id_admin.c c/tools/mmapq-ids/include/mmapq_appender_id_admin.h; do
+    git -C c ls-files --error-unmatch -- "${f#c/}" > /dev/null 2>&1 \
+        || fail c-sources "$f is not tracked in c/"
+    grep -qxF "$f" "$tmp/list" || fail c-sources "$f is not packaged"
+done
 echo "PASS c-sources"
 
 # 4. rust-sources: packaged Rust == working-tree Rust (tracked + untracked)

@@ -218,12 +218,25 @@ After a crash, recover through the same lane. A writer that owns a fixed
 lane ID rejoins it with `create_appender_with_id(id)`; `create_appender()`
 takes a free lane, and its walk finds nothing of the crashed writer's. A
 writer killed without closing leaves its ID taken (`IdConflict`) until an
-operator who has established that the owner is dead releases it with the
-`mmapq-ids` tool from the [mmapq](https://github.com/algoteq-labs/mmapq)
-repository (from its root: `make mmapq-ids`, then
-`tools/mmapq-ids/build/release/mmapq-ids <dir> <queue> --unset <id>` — the
-tool is not installed on your PATH); `doc/guide/05-crash-and-restart.md`
-there gives the procedure. A writer that closed cleanly released its ID.
+operator who has established that the owner is dead releases it:
+
+```rust
+use mmapq::admin::{release_dead_appender_id, Release};
+
+// Only after the process that held ID 7 has exited (reaped), and with
+// nothing able to restart it meanwhile.
+match release_dead_appender_id("/data", "orders", 7) {
+    Ok(Release::Released) => {}    // now create_appender_with_id(7)
+    Ok(Release::AlreadyFree) => {}
+    Err(e) => eprintln!("{e} (bit cleared: {})", e.bit_cleared()),
+}
+```
+
+`mmapq::admin::inspect_appender_ids` lists the IDs. This is the module of
+the `mmapq-ids` operator tool; it does not check that the holder is dead —
+releasing a live writer's ID corrupts its lane. The
+[restart procedure](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/05-crash-and-restart.md#the---unset-restart-procedure) gives the steps.
+A writer that closed cleanly released its ID.
 
 After a crash the queue keeps every record's framing, not its body: a
 record being written when the crash happened keeps its full length, but its

@@ -20,11 +20,18 @@ fn main() {
     let refs: Vec<&str> = paths.iter().map(|s| s.as_str()).collect();
 
     let c_inc_src = "c/src";
+    // The appender-ID administration module (mmapq::admin). It links no
+    // queue code; it takes only the pool layout constants from
+    // c/src/internal/appender_id_pool.h at compile time.
+    let ids_src = "c/tools/mmapq-ids/src/mmapq_appender_id_admin.c";
+    let ids_inc = "c/tools/mmapq-ids/include";
     let mut build = cc::Build::new();
     build
         .files(&refs)
+        .file(ids_src)
         .include(c_inc)
         .include(c_inc_src)
+        .include(ids_inc)
         .define("_GNU_SOURCE", None)
         // The C library's own builds pass this (CMakeLists.txt, Makefile):
         // state machine ops take ctx they don't always use.
@@ -39,5 +46,7 @@ fn main() {
 
     println!("cargo:rerun-if-changed=c/src");
     println!("cargo:rerun-if-changed=c/include");
+    println!("cargo:rerun-if-changed={ids_src}");
+    println!("cargo:rerun-if-changed={ids_inc}");
     println!("cargo:rerun-if-env-changed=PROFILE");
 }

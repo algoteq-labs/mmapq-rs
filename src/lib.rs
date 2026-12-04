@@ -72,6 +72,7 @@ pub mod reader;
 pub mod archiver;
 pub mod batch;
 pub mod transfer;
+pub mod admin;
 
 pub use error::MmapError;
 pub use types::{

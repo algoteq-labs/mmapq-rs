@@ -10,8 +10,9 @@ keywords = ["mmap", "shared-memory", "queue", "lock-free", "high-performance"]
 categories = ["data-structures"]
 links = "mmapq"
 # Published files are whitelisted. The crate needs only the Rust sources and
-# the vendored C library sources/headers (built by build.rs). Not shipped:
-# tests/ (they need the full repo: cross_process.rs runs make in c/), and the
+# the vendored C library sources/headers (built by build.rs), plus the
+# appender-ID administration module from c/tools/mmapq-ids (mmapq::admin).
+# Not shipped: tests/ (they need the full repo: cross_process.rs runs make in c/), and the
 # rest of c/ (C tests, docs, scripts, CI files). scripts/check_package.sh
 # checks the packaged C files against the files git tracks in c/.
 include = [
@@ -19,6 +20,9 @@ include = [
     "/RELEASE-NOTES-*.md",
     "/src/**/*.rs", "/examples/*.rs",
     "/c/LICENSE", "/c/src/**/*.c", "/c/src/**/*.h", "/c/include/**/*.h",
+    # mmapq::admin: the appender-ID administration module (no queue code).
+    "/c/tools/mmapq-ids/src/mmapq_appender_id_admin.c",
+    "/c/tools/mmapq-ids/include/mmapq_appender_id_admin.h",
 ]
 
 [build-dependencies]
