@@ -16,9 +16,9 @@ in the current release.
 The design target is the
 storage layer for **event-sourced systems**: sequenced command queues,
 replicated event logs, and deterministic replay. For that architecture, see
-`doc/guide/event-sourcing.md` in the [mmapq](https://github.com/algoteq-labs/mmapq)
+[the event-sourcing guide](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/event-sourcing.md) in the [mmapq](https://github.com/algoteq-labs/mmapq)
 repository; for exact feature coverage across C, Rust, and Python, see
-`doc/reference/feature-matrix.md`.
+[the feature matrix](https://github.com/algoteq-labs/mmapq/blob/main/doc/reference/feature-matrix.md).
 
 ## Ownership and safety
 
@@ -45,17 +45,20 @@ The bindings provide ownership and error handling around the C API:
   another read. Batch cursors use a lending `next()`, not standard
   `Iterator`: process each payload before advancing. No implicit payload
   copies, heap ownership, locks, or runtime borrow checks are introduced.
-  This is source-breaking relative to 0.1.0, the previous release; see
-  [release notes](RELEASE-NOTES-0.2.0.md).
+  This was source-breaking relative to 0.1.0 (changed in 0.2.0); see the
+  [0.2.0 release notes](RELEASE-NOTES-0.2.0.md).
 - **Poll closures are panic-safe.** A panic inside a poll handler is caught
   at the FFI boundary and re-raised after the C stack frame unwinds cleanly,
   so a panicking closure cannot leave the C library in a torn state or
   unwind across the FFI boundary (which would be undefined behavior).
 - **Errors are typed, not sentinels.** C return codes map to `MmapError`
   variants — `InvalidArgument`, `QueueClosed`, `Corrupt`, `SchemaMismatch`,
-  `MapTimedOut` — so "the data is damaged" (`Corrupt`) is distinguishable
-  from "retry" (`MapTimedOut`) at the call site instead of being one
-  overloaded `-1`.
+  `MapTimedOut`, `Eio`, `FileNotFound` and more — so "the data is damaged"
+  (`Corrupt`), "fix the cause, then retry" (`Eio`: permission denied, a
+  read-only or full filesystem), "not there" (`FileNotFound`) and "retry"
+  (`MapTimedOut`) are distinguishable at the call site instead of being one
+  overloaded `-1`. [Error codes](https://github.com/algoteq-labs/mmapq/blob/main/doc/reference/error-codes.md)
+  lists every code and its variant.
 - **Read outcomes are typed.** `read`, `read_first` and `read_last` on
   `IndexedReader` and `IndexedBatchReader` return a `#[must_use]`
   `ReadResult`: `Available(message)`, `EndOfStream` (not yet written —
@@ -75,11 +78,14 @@ generated code is the same FFI calls you would write by hand.
 
 ## Quick start
 
-To build against this repository rather than a published release, clone it
+Add the crate from crates.io — `cargo add mmapq` — or in `Cargo.toml`:
+`mmapq = "0.2"`. Building it compiles the vendored C library, so a C
+compiler must be installed (`cc`/`gcc`).
+
+To build against this repository instead (unreleased changes), clone it
 with its C submodule — `git clone --recurse-submodules
 https://github.com/algoteq-labs/mmapq-rs` — and depend on the checkout by
-path in your application's `Cargo.toml`: `mmapq = { path = "../mmapq-rs" }`
-(the crate is named `mmapq`; its other dependencies come from crates.io).
+path: `mmapq = { path = "../mmapq-rs" }`.
 
 Use a persistent filesystem for `./data`. `/dev/shm` is volatile, and `/tmp`
 may be cleared on reboot. Commit makes messages visible; it does not flush
@@ -248,9 +254,9 @@ queue only provides the walk: a rejoin never commits anything, and what to
 commit, skip or append again is your code's decision. On a batch lane,
 `join_completed_open_batch()` reports — once — the batch the rejoin
 completed to staged (not committed) after a crash; it reappears in later
-walks unreported. The contract is in `doc/guide/05-crash-and-restart.md`
+walks unreported. The contract is in [guide chapter 5](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/05-crash-and-restart.md)
 and an example of a strictly ordered writer's restart at the end of
-`doc/guide/04-resequenced-commits.md`, both in the mmapq repository.
+[chapter 4](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/04-resequenced-commits.md), both in the mmapq repository.
 
 ```rust
 use mmapq::{IndexedQueue, QueueConfig, Runtime};
@@ -301,7 +307,7 @@ fn is_valid(data: &[u8]) -> bool {
 The wire format is identical to the C library and to Python (`mmapq-py`),
 and derives from Algoteq's Java implementation (tools4j-derived; **not**
 compatible with upstream tools4j — the formats have diverged). Sharing
-queues with Java is not supported in 0.2.0: Java-written queues are
+queues with Java is not supported (from 0.2.0 on): Java-written queues are
 refused at open (schema_version 1); planned at schema 2, under the same
 protocol contract (see the C library's README). A Rust process can produce
 a queue a C or Python process consumes, and vice versa.
@@ -394,12 +400,12 @@ concurrent appenders off each other's cache lines. Full derivation is in
 
 ## Stability
 
-The wire format is frozen within a schema version. 0.2.0 writes
-`schema_version=2` and refuses 0.1.0 files (`schema_version=1`) at open
+The wire format is frozen within a schema version. Since 0.2.0 the library
+writes `schema_version=2` and refuses 0.1.0 files (`schema_version=1`) at open
 with `MMAPQ_ESCHEMA` (Rust: `MmapError::SchemaMismatch`): 0.2.0 changed
 what 0.1.0 files mean and accept (the archive-line field, the geometry
 rule, the unified tail rule). To move 0.1.0 data forward, export with a
-0.1.0 library and import into a fresh 0.2.0 queue — the export stream
+0.1.0 library and import into a fresh queue (0.2.0 or later) — the export stream
 format is unchanged. Each release states the schema versions it reads; a
 file of any other version is refused at open. A version change is always
 a clean refusal, never a silent misread. The feature set is frozen and
