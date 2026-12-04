@@ -130,3 +130,51 @@ fn batch_archiver_archivable_retryable_until_first_appender() {
     let _a = q.create_appender().unwrap();
     assert_eq!(arch.archivable().unwrap(), true);
 }
+
+/// Swap the queue's meta file for a symlink loop (opening it fails with
+/// ELOOP -> `Eio`); the returned closure puts it back.
+fn break_meta(dir: &str) -> impl FnOnce() {
+    let meta = std::path::PathBuf::from(dir).join("q").join("meta");
+    let saved = std::path::PathBuf::from(dir).join("q").join("meta.saved");
+    std::fs::rename(&meta, &saved).unwrap();
+    std::os::unix::fs::symlink("meta", &meta).unwrap();
+    move || {
+        std::fs::remove_file(&meta).unwrap();
+        std::fs::rename(&saved, &meta).unwrap();
+    }
+}
+
+// An `Eio` while the meta cannot be opened is not final: once the cause is
+// fixed the same archiver answers (0.2.2; before, `Eio` repeated for good).
+// covers: IndexedArchiver::archivable
+#[test]
+fn archiver_archivable_eio_is_retryable() {
+    let rt = Runtime::new(RuntimeConfig::new().name("arch-eio")).unwrap();
+    let dir = temp_dir("ck-eio");
+    let q = single(&dir, &rt, true);
+    let mut a = q.create_appender().unwrap();
+    a.append(b"x").unwrap();
+    let arch = q.create_archiver().unwrap();
+    let restore = break_meta(&dir);
+    for _ in 0..2 {
+        assert!(matches!(arch.archivable(), Err(mmapq::MmapError::Eio)));
+    }
+    restore();
+    assert_eq!(arch.archivable().unwrap(), true); // same archiver
+}
+
+// covers: IndexedBatchArchiver::archivable
+#[test]
+fn batch_archiver_archivable_eio_is_retryable() {
+    let rt = Runtime::new(RuntimeConfig::new().name("barch-eio")).unwrap();
+    let dir = temp_dir("bck-eio");
+    let q = batch(&dir, &rt, true);
+    let _a = q.create_appender().unwrap();
+    let arch = q.create_archiver().unwrap();
+    let restore = break_meta(&dir);
+    for _ in 0..2 {
+        assert!(matches!(arch.archivable(), Err(mmapq::MmapError::Eio)));
+    }
+    restore();
+    assert_eq!(arch.archivable().unwrap(), true);
+}

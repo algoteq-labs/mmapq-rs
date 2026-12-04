@@ -46,8 +46,10 @@ impl IndexedBatchArchiver {
     /// Until the queue's first appender has written its files the answer is
     /// not determinable yet and the call returns `Err(FileNotFound)`,
     /// `Err(NotReady)`, `Err(MapTimedOut)` or `Err(OutOfMemory)` — retry on
-    /// this same archiver.
-    /// Any other error is terminal and repeats on every later call.
+    /// this same archiver. `Err(Eio)` (the meta file cannot be opened, e.g.
+    /// permission denied) is retryable too, once the cause is fixed.
+    /// Only `Err(SchemaMismatch)` and `Err(Corrupt)` are terminal and repeat
+    /// on every later call.
     pub fn archivable(&self) -> Result<bool, MmapError> {
         let mut out: libc::c_int = 0;
         // SAFETY: out is a writable local; the owned handle is thread-confined and
@@ -80,8 +82,9 @@ impl IndexedBatchArchiver {
     ///
     /// While the queue cannot be opened the open's error is returned, as
     /// from `archivable()`: `FileNotFound` before the queue is created,
-    /// `NotReady`, `MapTimedOut` or `OutOfMemory` (retry on this archiver),
-    /// or a terminal error. (Before 0.2.1 these were `InvalidArgument`.)
+    /// `NotReady`, `MapTimedOut`, `OutOfMemory` or `Eio` (retry on this
+    /// archiver; for `Eio` fix the cause first), or `SchemaMismatch` /
+    /// `Corrupt` (terminal). (Before 0.2.1 these were `InvalidArgument`.)
     pub fn archive_up_to_index(&mut self, index: i64) -> Result<(), MmapError> {
         // SAFETY: The owned, thread-confined handle is exclusively borrowed.
         // Its retained read runtime stays alive during lazy initialization and mapping.
