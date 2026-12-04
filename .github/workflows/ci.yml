@@ -89,6 +89,8 @@ jobs:
           toolchain: 1.99.1
       - name: Check, verify and smoke-test the packaged crate
         run: bash scripts/check_package.sh
+      - name: Release guard self-test (a dispatch on a tag is refused)
+        run: bash .github/release_ref_guard.sh --self-test
       - name: Build with GCC 14
         shell: bash
         run: |
