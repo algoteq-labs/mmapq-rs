@@ -50,7 +50,7 @@ echo ""
 echo "--- INTERNAL SERVER ---"
 rm -rf "$DIR/request" "$DIR/response"
 sleep 2
-$BENCH $ITER $WARMUP $MSG $CLIENT $SERVER $MAPPER
+$BENCH $ITER $WARMUP $MSG $CLIENT $SERVER $MAPPER --dir "$DIR"
 
 # ── 2. External server — async ────────────────────────────────────────────────
 echo ""
@@ -61,7 +61,7 @@ $ECHO "$DIR" request response $SERVER $ECHO_MAPPER &
 ECHO_PID=$!
 # Wait for the server to create the response queue directory
 while [ ! -d "$DIR/response" ]; do sleep 0.01; done
-$BENCH $ITER $WARMUP $MSG $CLIENT $SERVER $MAPPER --external
+$BENCH $ITER $WARMUP $MSG $CLIENT $SERVER $MAPPER --external --dir "$DIR"
 wait $ECHO_PID 2>/dev/null || true
 
 # ── 3. External server — sync ─────────────────────────────────────────────────
@@ -72,7 +72,7 @@ sleep 2
 $ECHO "$DIR" request response $SERVER -1 --sync &
 ECHO_PID=$!
 while [ ! -d "$DIR/response" ]; do sleep 0.01; done
-$BENCH $ITER $WARMUP $MSG $CLIENT $SERVER $MAPPER --external --sync
+$BENCH $ITER $WARMUP $MSG $CLIENT $SERVER $MAPPER --external --sync --dir "$DIR"
 wait $ECHO_PID 2>/dev/null || true
 
 echo ""
