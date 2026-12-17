@@ -1,14 +1,12 @@
+#[path = "support/artifacts.rs"]
+mod artifacts;
+
 use std::path::PathBuf;
 use std::process::Command;
 
 #[test]
 fn borrowing_contracts() {
-    let dependencies = std::env::current_exe().unwrap().parent().unwrap().to_owned();
-    let library = std::fs::read_dir(&dependencies).unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| path.file_name().unwrap().to_str().unwrap().starts_with("libmmapq-")
-            && path.extension().is_some_and(|extension| extension == "rlib"))
-        .max_by_key(|path| std::fs::metadata(path).unwrap().modified().unwrap()).unwrap();
+    let (library, dependencies) = artifacts::artifacts();
     let directory = std::env::temp_dir().join(format!("mmapq-borrows-{}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
     let legacy = std::env::var_os("MMAPQ_TEST_LEGACY_BORROWS").is_some();
@@ -50,11 +48,12 @@ fn borrowing_contracts() {
     for (name, source, diagnostic, accepted_before) in cases {
         let input: PathBuf = directory.join(format!("{name}.rs"));
         std::fs::write(&input, source).unwrap();
-        let output = Command::new("rustc")
+        let mut compiler = Command::new("rustc");
+        artifacts::add_dependencies(&mut compiler, &dependencies);
+        let output = compiler
             .args(["--edition=2021", "--crate-type=lib", "--emit=metadata"])
             .arg(&input).arg("--out-dir").arg(&directory)
             .arg("--extern").arg(format!("mmapq={}", library.display()))
-            .arg("-L").arg(format!("dependency={}", dependencies.display()))
             .output().unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
         if diagnostic.is_none() || (legacy && accepted_before) {
