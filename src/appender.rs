@@ -33,7 +33,8 @@ impl IndexedAppender {
     ///
     /// Returns the queue index at which the message was committed,
     /// or `Err(MapTimedOut)` on mapping timeout.
-    /// Returns `Err(InvalidArgument)` if `data` is empty.
+    /// Returns `Err(InvalidArgument)` if `data` is empty or exceeds the
+    /// maximum message length of `region_size - 4` bytes.
     pub fn append(&mut self, data: &[u8]) -> Result<i64, MmapError> {
         if data.is_empty() {
             return Err(MmapError::InvalidArgument);
@@ -57,7 +58,8 @@ impl IndexedAppender {
     /// is called with the returned payload offset.
     ///
     /// Returns the payload offset, or `Err(MapTimedOut)` on mapping timeout.
-    /// Returns `Err(InvalidArgument)` if `data` is empty.
+    /// Returns `Err(InvalidArgument)` if `data` is empty or exceeds the
+    /// maximum message length of `region_size - 4` bytes.
     pub fn append_uncommitted(&mut self, data: &[u8]) -> Result<i64, MmapError> {
         if data.is_empty() {
             return Err(MmapError::InvalidArgument);

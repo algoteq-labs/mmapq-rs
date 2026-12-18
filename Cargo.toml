@@ -54,3 +54,7 @@ path = "examples/batch_echo_server.rs"
 [[example]]
 name = "batch_latency_bench"
 path = "examples/batch_latency_bench.rs"
+
+[[example]]
+name = "restart"
+path = "examples/restart.rs"

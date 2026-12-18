@@ -146,15 +146,17 @@ impl IndexedReader {
         }
     }
 
-    /// The highest committed index, or -1 if the queue is empty — or if a
-    /// header file it needs exists but cannot be read (a `read` of an index
-    /// in that file then returns `Err(Eio)`).
+    /// Highest committed index found. A fresh reader returns `-1` when
+    /// nothing is committed at or above `start_index()` (including after
+    /// full archiving) or discovery fails. A reused reader can retain a
+    /// cached index below the current start. Check `read` for availability
+    /// and errors. This wrapper does not expose C's `last_error`.
     pub fn last_index(&mut self) -> i64 {
         // SAFETY: The exclusive borrow prevents outstanding messages while C searches header mappings.
         unsafe { ffi::mmapq_indexed_reader_last_index(self.inner) }
     }
 
-    /// The lowest readable index (0 for non-archivable queues).
+    /// The lowest readable index (may be nonzero at creation).
     pub fn start_index(&mut self) -> i64 {
         // SAFETY: The live reader is exclusively borrowed while C may initialize its metadata.
         unsafe { ffi::mmapq_indexed_reader_start_index(self.inner) }

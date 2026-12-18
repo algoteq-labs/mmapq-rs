@@ -117,7 +117,10 @@ impl IndexedArchiver {
     /// this call and your last unlink; an undo that ran before this call
     /// is harmless, because the listing already reflects it.
     ///
-    /// Only returns paths to files that actually exist on disk. The listing
+    /// The scan matches directory entry names, without validating symlink
+    /// targets. Keep the queue directory under library control. A lock or
+    /// enumeration failure returns `MmapError::Eio`. Correct the cause and
+    /// retry on this archiver. The listing
     /// is complete: a full result is re-listed with a larger array until it
     /// fits. The listing can fail with `MapTimedOut` if a live-header read
     /// times out during the boundary cap scan.
@@ -165,8 +168,10 @@ impl IndexedArchiver {
     ///
     /// Errors: `InvalidArgument` if a path contains a NUL byte or there are more
     /// than `i32::MAX` marks (nothing is deleted); `MapTimedOut` if a live-header
-    /// read timed out during the re-list; `Eio` if locking or deleting failed —
-    /// files deleted so far stay deleted, and a retry re-lists and skips them.
+    /// read timed out during the re-list. `MmapError::Eio` during locking
+    /// or directory enumeration prevents deletion. If an unlink fails,
+    /// earlier deletions stand. Correct the cause and retry on this archiver.
+    /// The retry re-lists and skips files already deleted.
     pub fn reclaim_files<S: AsRef<str>>(&self, marked: &[S]) -> Result<usize, MmapError> {
         let cstrings: Vec<std::ffi::CString> = marked
             .iter()

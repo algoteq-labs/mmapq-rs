@@ -2,6 +2,12 @@
 //!
 //! `QueueTransfer` exports/imports/copies single-message queues.
 //! `BatchQueueTransfer` does the same for batch queues.
+//!
+//! To copy everything still readable, pause writes and archiving, then
+//! pass `reader.start_index()` and `reader.last_index()` as the inclusive
+//! bounds. Obtain both before passing the reader by mutable reference.
+//! If the last index is below the first, there is no usable range.
+//! Rule out a discovery error before treating the source as empty.
 
 use std::ffi::CString;
 use std::any::Any;
@@ -79,6 +85,7 @@ pub struct QueueTransfer;
 
 impl QueueTransfer {
     /// Export entries `[from_index, to_index]` from a reader to a file.
+    /// The source range `[from_index, to_index]` is inclusive of both endpoints.
     pub fn export(
         reader: &mut IndexedReader,
         output_path: &str,
@@ -242,6 +249,7 @@ impl QueueTransfer {
     }
 
     /// Copy entries from a source queue reader to a new destination queue.
+    /// The source range `[from_index, to_index]` is inclusive of both endpoints.
     pub fn copy(
         reader: &mut IndexedReader,
         dest_dir: &str,
@@ -286,6 +294,7 @@ impl QueueTransfer {
 
     /// Copy batches from a batch queue reader and flatten each batch's messages
     /// into individual entries in a normal queue.
+    /// The source range `[from_index, to_index]` is inclusive of both endpoints.
     pub fn copy_from_batch(
         reader: &mut IndexedBatchReader,
         dest_dir: &str,
@@ -334,6 +343,7 @@ pub struct BatchQueueTransfer;
 
 impl BatchQueueTransfer {
     /// Export batches `[from_index, to_index]` from a batch reader to a file.
+    /// The source range `[from_index, to_index]` is inclusive of both endpoints.
     pub fn export(
         reader: &mut IndexedBatchReader,
         output_path: &str,
@@ -489,6 +499,7 @@ impl BatchQueueTransfer {
     }
 
     /// Copy batches from a source batch reader to a new destination batch queue.
+    /// The source range `[from_index, to_index]` is inclusive of both endpoints.
     pub fn copy(
         reader: &mut IndexedBatchReader,
         dest_dir: &str,
@@ -533,6 +544,7 @@ impl BatchQueueTransfer {
 
     /// Copy entries from a normal queue reader and place each entry as a
     /// single-message batch in a batch queue.
+    /// The source range `[from_index, to_index]` is inclusive of both endpoints.
     pub fn copy_from_normal(
         reader: &mut IndexedReader,
         dest_dir: &str,

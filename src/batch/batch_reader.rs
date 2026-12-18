@@ -114,9 +114,11 @@ impl IndexedBatchReader {
         }
     }
 
-    /// The highest committed batch index, or -1 if the queue is empty — or if
-    /// a header file it needs exists but cannot be read (a `read` of an index
-    /// in that file then returns `Err(Eio)`).
+    /// Highest committed batch index found. A fresh reader returns `-1` when
+    /// nothing is committed at or above `start_index()` (including after
+    /// full archiving) or discovery fails. A reused reader can retain a
+    /// cached index below the current start. Check `read` for availability
+    /// and errors. This wrapper does not expose C's `last_error`.
     pub fn last_index(&mut self) -> i64 {
         // SAFETY: The exclusive reader borrow excludes batch views while C searches header mappings.
         unsafe { ffi::mmapq_indexed_batch_reader_last_index(self.inner) }

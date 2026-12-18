@@ -20,6 +20,13 @@ replicated event logs, and deterministic replay. For that architecture, see
 repository; for exact feature coverage across C, Rust, and Python, see
 [the feature matrix](https://github.com/algoteq-labs/mmapq/blob/main/doc/reference/feature-matrix.md).
 
+[Start with the user guide](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/01-concepts.md) for queue layout, reading and recovery.
+Run `cargo run --example restart` from this checkout to see
+[ordered and batch recovery](https://github.com/algoteq-labs/mmapq-rs/blob/main/examples/restart.rs)
+after a writer dies. Each queue has 256 writer IDs. Closing an appender
+releases its ID. A crash leaves the ID taken until a dead-writer release.
+Reusing an ID rejoins the same lane and can expose earlier staged work.
+
 ## Ownership and safety
 
 The bindings provide ownership and error handling around the C API:
@@ -68,8 +75,7 @@ The bindings provide ownership and error handling around the C API:
   `Ok(PollResult)`: `Advanced` (a message was handled and the cursor moved
   on), `EndOfStream` (nothing new yet — poll again), `Stopped` or
   `Retreated` (your handler's `NextMove`), or `Archived` (the cursor is
-  below the start index; it stays there until you move it — guide
-  chapter 6). Failures, including `Corrupt`, are `Err(MmapError)`. A
+  below the start index; it stays there until you move it — [guide chapter 6](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/06-archiving-and-reclamation.md)). Failures, including `Corrupt`, are `Err(MmapError)`. A
   consumer loop polls until `EndOfStream` and then waits or spins;
   `cargo doc --open` lists every type.
 
@@ -124,7 +130,7 @@ A writer can store each payload when it arrives and publish later, in its
 own order: `append_uncommitted()` writes the payload invisibly and returns
 its offset, and `commit(offset)` assigns the next index to it. Commit in
 sequence order and index order is sequence order, whatever order the
-payloads arrived in (the C repository's guide, chapter 4).
+payloads arrived in ([guide chapter 4](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/04-resequenced-commits.md)).
 
 ```rust
 use mmapq::{IndexedQueue, QueueConfig, Runtime};
@@ -331,11 +337,11 @@ cargo test --test cross_process
 
 ## Performance
 
-The C library achieves ~280 ns median round-trip between two processes on
-isolated cores. In the 0.2.1 measurements the Rust wrapper's single-message
-median round-trip is within **about 3 ns** of the C library's in the same
-mode, in either direction (one FFI call, closure dispatch and slice
-construction per message) — the safety layer is close to free.
+In the 0.2.2 release candidate measurements, a single-message round trip between processes with asynchronous mapping took **271 ns in Rust and 269.5 ns in C** at the median. Across all three single-message configurations, the Rust and C medians differed by at most 3 ns. These measurements used 64-byte messages and six runs per configuration on 18 December 2026 (Rust `7664465`, C `8e5736c`).
+
+The console output below illustrates the format. The example commands use
+1,000 warm-up iterations. The release measurements used the full scripts
+with 100,000 warm-up iterations.
 
 Quick verification (completes in seconds):
 
@@ -346,7 +352,7 @@ cargo run --release --example latency_bench -- 20000000 1000 64 --sync --oneline
 # BENCH: iterations=20000000 mean=340.2 min=177 p50=250 p90=276 p99=359 p99.9=1461 p99.99=8642 p99.999=4352305
 ```
 
-Reproduce the full benchmark on isolated cores (`isolcpus=5,7,9`):
+Run the internal benchmark on isolated cores (`isolcpus=5,7,9`):
 
 ```bash
 rm -rf /tmp/request /tmp/response
@@ -364,7 +370,7 @@ cargo run --release --example batch_latency_bench -- 20000000 1000 64 --sync --o
 # BENCH: iterations=20000000 mean=361.7 min=215 p50=266 p90=315 p99=406 p99.9=1601 p99.99=8982 p99.999=4316893
 ```
 
-Reproduce the full benchmark on isolated cores (`isolcpus=5,7,9`):
+Run the internal benchmark on isolated cores (`isolcpus=5,7,9`):
 
 ```bash
 rm -rf /tmp/request /tmp/response
