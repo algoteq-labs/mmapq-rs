@@ -72,10 +72,11 @@ impl IndexedArchiver {
     /// Archive every entry below `index`: `index` becomes the new start index
     /// (the first unarchived entry).
     ///
-    /// **Forward** (`index > current start_index`): walks headers backwards,
-    /// records the last committed payload position per appender, advances
-    /// past the committed message to find the next write offset, and commits
-    /// the new start_index atomically. After this call, entries below `index` are no longer
+    /// **Forward** (`index > current start_index`): scans the newly archived
+    /// headers in increasing index order and uses the highest payload position
+    /// per lane to calculate its boundary. A subsequent bounded scan of live
+    /// headers can lower those boundaries after the start index advances.
+    /// After this call, entries below `index` are no longer
     /// accessible via poller or reader; `index` itself is.
     ///
     /// **Backward / undo** (`index < current start_index`): validates that
