@@ -16,13 +16,13 @@ in the current release.
 The design target is the
 storage layer for **event-sourced systems**: sequenced command queues,
 replicated event logs, and deterministic replay. For that architecture, see
-[the event-sourcing guide](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/event-sourcing.md) in the [mmapq](https://github.com/algoteq-labs/mmapq)
+[the event-sourcing guide](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/guide/event-sourcing.md) in the [mmapq](https://github.com/algoteq-labs/mmapq)
 repository; for exact feature coverage across C, Rust, and Python, see
-[the feature matrix](https://github.com/algoteq-labs/mmapq/blob/main/doc/reference/feature-matrix.md).
+[the feature matrix](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/reference/feature-matrix.md).
 
-[Start with the user guide](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/01-concepts.md) for queue layout, reading and recovery.
+[Start with the user guide](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/guide/01-concepts.md) for queue layout, reading and recovery.
 Run `cargo run --example restart` from this checkout to see
-[ordered and batch recovery](https://github.com/algoteq-labs/mmapq-rs/blob/main/examples/restart.rs)
+[ordered and batch recovery](https://github.com/algoteq-labs/mmapq-rs/blob/v0.2.2/examples/restart.rs)
 after a writer dies. Each queue has 256 writer IDs. Closing an appender
 releases its ID. A crash leaves the ID taken until a dead-writer release.
 Reusing an ID rejoins the same lane and can expose earlier staged work.
@@ -64,7 +64,7 @@ The bindings provide ownership and error handling around the C API:
   (`Corrupt`), "fix the cause, then retry" (`Eio`: permission denied, a
   read-only or full filesystem), "not there" (`FileNotFound`) and "retry"
   (`MapTimedOut`) are distinguishable at the call site instead of being one
-  overloaded `-1`. [Error codes](https://github.com/algoteq-labs/mmapq/blob/main/doc/reference/error-codes.md)
+  overloaded `-1`. [Error codes](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/reference/error-codes.md)
   lists every code and its variant.
 - **Read outcomes are typed.** `read`, `read_first` and `read_last` on
   `IndexedReader` and `IndexedBatchReader` return a `#[must_use]`
@@ -75,7 +75,7 @@ The bindings provide ownership and error handling around the C API:
   `Ok(PollResult)`: `Advanced` (a message was handled and the cursor moved
   on), `EndOfStream` (nothing new yet — poll again), `Stopped` or
   `Retreated` (your handler's `NextMove`), or `Archived` (the cursor is
-  below the start index; it stays there until you move it — [guide chapter 6](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/06-archiving-and-reclamation.md)). Failures, including `Corrupt`, are `Err(MmapError)`. A
+  below the start index; it stays there until you move it — [guide chapter 6](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/guide/06-archiving-and-reclamation.md)). Failures, including `Corrupt`, are `Err(MmapError)`. A
   consumer loop polls until `EndOfStream` and then waits or spins;
   `cargo doc --open` lists every type.
 
@@ -130,7 +130,7 @@ A writer can store each payload when it arrives and publish later, in its
 own order: `append_uncommitted()` writes the payload invisibly and returns
 its offset, and `commit(offset)` assigns the next index to it. Commit in
 sequence order and index order is sequence order, whatever order the
-payloads arrived in ([guide chapter 4](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/04-resequenced-commits.md)).
+payloads arrived in ([guide chapter 4](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/guide/04-resequenced-commits.md)).
 
 ```rust
 use mmapq::{IndexedQueue, QueueConfig, Runtime};
@@ -247,7 +247,7 @@ match release_dead_appender_id("/data", "orders", 7) {
 `mmapq::admin::inspect_appender_ids` lists the IDs. This is the module of
 the `mmapq-ids` operator tool; it does not check that the holder is dead —
 releasing a live writer's ID corrupts its lane. The
-[restart procedure](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/05-crash-and-restart.md#the---unset-restart-procedure) gives the steps.
+[restart procedure](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/guide/05-crash-and-restart.md#the---unset-restart-procedure) gives the steps.
 A writer that closed cleanly released its ID.
 
 After a crash the queue keeps every record's framing, not its body: a
@@ -260,9 +260,9 @@ queue only provides the walk: a rejoin never commits anything, and what to
 commit, skip or append again is your code's decision. On a batch lane,
 `join_completed_open_batch()` reports — once — the batch the rejoin
 completed to staged (not committed) after a crash; it reappears in later
-walks unreported. The contract is in [guide chapter 5](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/05-crash-and-restart.md)
+walks unreported. The contract is in [guide chapter 5](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/guide/05-crash-and-restart.md)
 and an example of a strictly ordered writer's restart at the end of
-[chapter 4](https://github.com/algoteq-labs/mmapq/blob/main/doc/guide/04-resequenced-commits.md), both in the mmapq repository.
+[chapter 4](https://github.com/algoteq-labs/mmapq/blob/v0.2.2/doc/guide/04-resequenced-commits.md), both in the mmapq repository.
 
 ```rust
 use mmapq::{IndexedQueue, QueueConfig, Runtime};
