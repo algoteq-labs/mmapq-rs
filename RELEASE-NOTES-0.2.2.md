@@ -39,6 +39,10 @@ batch. Rejoining alone never publishes staged data.
 - Forward archiving and the scans for `archivable_files` and `reclaim_files`
   use a fixed tail bound. A failed directory read returns `MmapError::Eio`
   instead of an incomplete listing. Successful reclamation returns a count.
+  Listing matches queue file names without checking each target, so a
+  dangling symbolic link with a queue file name is listed. A queue path
+  longer than 4095 bytes also returns `MmapError::Eio`; before, it could
+  read as an empty queue.
 - After full archiving, a fresh reader can report `last_index() == -1`
   while an existing reader still remembers the previous tail.
   Discovery failure can also produce `-1`. The Rust wrapper does

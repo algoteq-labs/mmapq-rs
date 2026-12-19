@@ -55,6 +55,8 @@ jobs:
           cargo run --locked --example restart
       - name: Binding coverage gate (every public binding method directly tested)
         run: bash c/scripts/check_binding_coverage.sh --rust .
+      - name: Error-code mirror gate (map_rc and its test name each code as error-codes.md does)
+        run: bash c/scripts/check_error_codes.sh --rust .
       # Fails if any unsafe block, unsafe impl or unsafe fn lacks its SAFETY
       # comment / Safety section (doc/unsafe-audit.md). It checks that the
       # justification exists, not that it is right.

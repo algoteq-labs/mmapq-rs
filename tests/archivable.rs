@@ -178,3 +178,68 @@ fn batch_archiver_archivable_eio_is_retryable() {
     restore();
     assert_eq!(arch.archivable().unwrap(), true);
 }
+
+// Second release review RCR-11: a queue directory that cannot be read makes
+// the listing and reclaim scans fail with `Eio`, never an empty (complete
+// looking) result, for both archiver types; once readable, the same archiver
+// lists again. Permission bits do not stop root, so the test is skipped there
+// (as C's permission tests are).
+fn unreadable_dir(dir: &str) -> impl FnOnce() {
+    use std::os::unix::fs::PermissionsExt;
+    let qdir = std::path::PathBuf::from(dir).join("q");
+    std::fs::set_permissions(&qdir, std::fs::Permissions::from_mode(0o300)).unwrap();
+    move || std::fs::set_permissions(&qdir, std::fs::Permissions::from_mode(0o775)).unwrap()
+}
+
+fn is_root() -> bool {
+    // SAFETY: geteuid has no preconditions and cannot fail.
+    unsafe { libc::geteuid() == 0 }
+}
+
+// covers: IndexedArchiver::archivable_files
+// covers: IndexedArchiver::reclaim_files
+#[test]
+fn archiver_listing_scan_eio() {
+    if is_root() {
+        eprintln!("skipped: permission bits do not apply to root");
+        return;
+    }
+    let rt = Runtime::new(RuntimeConfig::new().name("arch-scan")).unwrap();
+    let dir = temp_dir("scan-eio");
+    let q = single(&dir, &rt, true);
+    let mut a = q.create_appender().unwrap();
+    a.append(b"x").unwrap();
+    a.append(b"y").unwrap();
+    let mut arch = q.create_archiver().unwrap();
+    arch.archive_up_to_index(1).unwrap();
+    let before = arch.archivable_files().unwrap();
+    let restore = unreadable_dir(&dir);
+    assert!(matches!(arch.archivable_files(), Err(mmapq::MmapError::Eio)));
+    assert!(matches!(arch.reclaim_files(&["/nonexistent/payload_0_0"]), Err(mmapq::MmapError::Eio)));
+    restore();
+    assert_eq!(arch.archivable_files().unwrap(), before);
+}
+
+// covers: IndexedBatchArchiver::archivable_files
+// covers: IndexedBatchArchiver::reclaim_files
+#[test]
+fn batch_archiver_listing_scan_eio() {
+    if is_root() {
+        eprintln!("skipped: permission bits do not apply to root");
+        return;
+    }
+    let rt = Runtime::new(RuntimeConfig::new().name("barch-scan")).unwrap();
+    let dir = temp_dir("bscan-eio");
+    let q = batch(&dir, &rt, true);
+    let mut a = q.create_appender().unwrap();
+    a.append_and_commit(b"x").unwrap();
+    a.append_and_commit(b"y").unwrap();
+    let mut arch = q.create_archiver().unwrap();
+    arch.archive_up_to_index(1).unwrap();
+    let before = arch.archivable_files().unwrap();
+    let restore = unreadable_dir(&dir);
+    assert!(matches!(arch.archivable_files(), Err(mmapq::MmapError::Eio)));
+    assert!(matches!(arch.reclaim_files(&["/nonexistent/payload_0_0"]), Err(mmapq::MmapError::Eio)));
+    restore();
+    assert_eq!(arch.archivable_files().unwrap(), before);
+}

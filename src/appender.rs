@@ -35,6 +35,11 @@ impl IndexedAppender {
     /// or `Err(MapTimedOut)` on mapping timeout.
     /// Returns `Err(InvalidArgument)` if `data` is empty or exceeds the
     /// maximum message length of `region_size - 4` bytes.
+    /// Returns `Err(Eio)` if the next queue file cannot be created, opened
+    /// or mapped (permission, filesystem: fix the cause, then retry the same
+    /// call), and `Err(Corrupt)` if the payload position is outside the
+    /// encodable 56-bit field (exhausted position space), as C's
+    /// `mmapq_indexed_appender_append` documents.
     pub fn append(&mut self, data: &[u8]) -> Result<i64, MmapError> {
         if data.is_empty() {
             return Err(MmapError::InvalidArgument);
@@ -60,6 +65,9 @@ impl IndexedAppender {
     /// Returns the payload offset, or `Err(MapTimedOut)` on mapping timeout.
     /// Returns `Err(InvalidArgument)` if `data` is empty or exceeds the
     /// maximum message length of `region_size - 4` bytes.
+    /// Returns `Err(Eio)` if the next queue file cannot be created, opened
+    /// or mapped (fix the cause, then retry the same call), and
+    /// `Err(OutOfMemory)` if the set of outstanding offsets cannot grow.
     pub fn append_uncommitted(&mut self, data: &[u8]) -> Result<i64, MmapError> {
         if data.is_empty() {
             return Err(MmapError::InvalidArgument);
