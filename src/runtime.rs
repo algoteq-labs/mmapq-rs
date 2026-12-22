@@ -67,8 +67,21 @@ impl Runtime {
 
     /// Get or create the singleton region-mapper Runtime.
     ///
-    /// The region mapper uses a busy-spin idle strategy and is intended
-    /// for latency-sensitive background mapping tasks.
+    /// The region mapper uses a backoff idle strategy (spin, then yield,
+    /// then park up to 1 ms) and is intended for background mapping tasks.
+    ///
+    /// Every queue in the process that uses it shares one mapping thread.
+    /// That thread does file I/O while mapping a region and, every few
+    /// milliseconds while a writer is busy, while keeping the pages ahead of
+    /// the writer writable. On a disk filesystem either can wait several
+    /// milliseconds for a journal commit, and the other queues wait with it.
+    /// Give a queue that must not share that thread its own runtime with
+    /// [`Runtime::new`].
+    ///
+    /// A wait while mapping a newly extended region can also hold up every
+    /// other thread of the process that maps or unmaps memory, so a queue
+    /// that maps synchronously or on another runtime too. Only a separate
+    /// process rules that out.
     ///
     /// Each call to `region_mapper()` increments the C-level reference count.
     /// Dropping the returned handle decrements it; the singleton itself
