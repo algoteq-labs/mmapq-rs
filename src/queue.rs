@@ -71,7 +71,7 @@ impl IndexedQueue {
                 name.as_ptr(),
                 config.region_size,
                 config.ring_size,
-                config.regions_to_map_ahead,
+                config.get_regions_to_map_ahead(),
                 config.max_file_size,
                 config.start_index,
                 config.timeout_ns,
@@ -234,7 +234,7 @@ pub struct QueueConfig {
     queue_name: String,
     region_size: i32,
     ring_size: i32,
-    regions_to_map_ahead: i32,
+    regions_to_map_ahead: Option<i32>,
     max_file_size: i64,
     start_index: i64,
     timeout_ns: u64,
@@ -246,15 +246,15 @@ pub struct QueueConfig {
 impl QueueConfig {
     /// Creates a default queue configuration.
     ///
-    /// Defaults: region_size=4MB, ring_size=4, max_file_size=1GB,
-    /// timeout=10s, no runtimes.
+    /// Defaults: region_size=4MB, ring_size=4, regions_to_map_ahead=2,
+    /// max_file_size=1GB, timeout=10s, no runtimes.
     pub fn new(directory: &str, queue_name: &str) -> Self {
         QueueConfig {
             directory: directory.to_string(),
             queue_name: queue_name.to_string(),
             region_size: 4096 * 1024,
             ring_size: 4,
-            regions_to_map_ahead: 1,
+            regions_to_map_ahead: None,
             max_file_size: (4096 * 1024) as i64 * 256,
             start_index: 0,
             timeout_ns: 10_000_000_000,
@@ -307,15 +307,22 @@ impl QueueConfig {
         self.ring_size
     }
 
-    /// Number of regions to pre-map ahead of the current position.
+    /// Number of regions the runtimes prepare ahead of each appender, poller
+    /// and reader: 0 to `ring_size - 2` (a ring of 2 takes 1 at most);
+    /// creating the queue fails outside that range. The default is 2, or 1
+    /// with a ring of 2. More gives a slow disk more time before an appender
+    /// has to wait for its next region, and keeps more memory mapped. Up to
+    /// 0.2.2 the value was ignored and 1 was used.
     pub fn regions_to_map_ahead(mut self, n: i32) -> Self {
-        self.regions_to_map_ahead = n;
+        self.regions_to_map_ahead = Some(n);
         self
     }
 
-    /// Returns the configured regions-to-map-ahead count.
+    /// Returns the regions-to-map-ahead count: the configured one, or the
+    /// default for the ring size.
     pub fn get_regions_to_map_ahead(&self) -> i32 {
         self.regions_to_map_ahead
+            .unwrap_or(if self.ring_size > 3 { 2 } else { 1 })
     }
 
     /// Maximum payload file size in bytes (must be a multiple of
@@ -409,8 +416,29 @@ impl Default for QueueConfig {
 
 #[cfg(test)]
 mod tests {
-    use super::QueueConfig;
+    use super::{IndexedQueue, QueueConfig};
+    use crate::batch::batch_queue::IndexedBatchQueue;
     use crate::runtime::Runtime;
+
+    /// The C library checks the range; 0.2.2 ignored the value.
+    #[test]
+    fn regions_to_map_ahead_leaves_room_in_the_ring() {
+        let dir = std::env::temp_dir().join(format!("mmapq-rs-ahead-{}", std::process::id()));
+        let cfg = || QueueConfig::new(dir.to_str().unwrap(), "q");
+        for (ring, ahead, ok) in [
+            (2, 1, true), (2, 2, false), (4, 0, true), (4, 2, true),
+            (4, 3, false), (4, -1, false), (8, 6, true), (8, 7, false),
+        ] {
+            let q = IndexedQueue::create(cfg().ring_size(ring).regions_to_map_ahead(ahead));
+            assert_eq!(q.is_ok(), ok, "ring {ring}, ahead {ahead}");
+            let b = IndexedBatchQueue::create(cfg().ring_size(ring).regions_to_map_ahead(ahead));
+            assert_eq!(b.is_ok(), ok, "batch, ring {ring}, ahead {ahead}");
+        }
+        // The default fits every ring, the smallest included.
+        for ring in [2, 4, 16] {
+            assert!(IndexedQueue::create(cfg().ring_size(ring)).is_ok());
+        }
+    }
 
     // covers: QueueConfig::directory
     // covers: QueueConfig::queue_name
@@ -438,7 +466,8 @@ mod tests {
         // Documented defaults, asserted exactly.
         assert_eq!(cfg.get_region_size(), 4096 * 1024);
         assert_eq!(cfg.get_ring_size(), 4);
-        assert_eq!(cfg.get_regions_to_map_ahead(), 1);
+        assert_eq!(cfg.get_regions_to_map_ahead(), 2);
+        assert_eq!(cfg.clone().ring_size(2).get_regions_to_map_ahead(), 1);
         assert_eq!(cfg.get_max_file_size(), (4096 * 1024) as i64 * 256);
         assert_eq!(cfg.get_start_index(), 0);
         assert_eq!(cfg.get_timeout(), 10_000_000_000);
