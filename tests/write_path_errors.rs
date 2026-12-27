@@ -64,13 +64,15 @@ fn next_header_file_unusable_is_eio() {
     let base = scratch("header");
     // 10 free slots left in header file 0; small messages
     let q = IndexedQueue::create(config(&base, &rt).start_index(32768 - 10)).unwrap();
-    let mut a = q.create_appender().unwrap();
+    // before the appender: the runtime creates the next header file ahead of it
     let blocker = base.join("q").join("header_1");
-    std::fs::create_dir(&blocker).unwrap();
+    std::fs::create_dir_all(&blocker).unwrap();
+    let mut a = q.create_appender().unwrap();
     for i in 0..10 {
         assert_eq!(a.append(b"12345678").unwrap(), 32768 - 10 + i);
     }
     assert_eio_at_once(|| a.append(b"12345678"));
+    assert_eio_at_once(|| a.append(b"12345678")); // a retry fails the same way
     std::fs::remove_dir(&blocker).unwrap();
     assert_eq!(a.append(b"12345678").unwrap(), 32768);
 }
