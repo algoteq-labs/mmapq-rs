@@ -19,6 +19,22 @@
 //! Foreign declarations are unsafe to call even though their syntax is `pub fn`
 //! inside `extern "C"`. Their callback types below likewise do not enforce
 //! Rust lifetimes. See doc/unsafe-audit.md for unresolved wrapper invariants.
+//!
+//! # Functions the wrapper itself does not call
+//!
+//! They are here for callers of this module, and are not dead code:
+//!
+//! - `mmapq_indexed_*_create`, `..._create_with_id` and the batch versions open
+//!   an appender, a reader or an archiver without a queue handle;
+//!   `..._queue_create_default` creates a queue with the C defaults.
+//! - `mmapq_mutable_batch_iterator`, `mmapq_mutable_batch_message_count`: reading
+//!   a batch back before it is committed.
+//! - `*_transfer_export_chunked`: export to a series of files, which the safe
+//!   wrapper does not offer.
+//! - `mmapq_runtime_close`, `_register`, `_unregister_and_wait`: a runtime that
+//!   also runs tasks of its owner.
+//!
+//! scripts/check_ffi_signatures.py compares every declaration with the C headers.
 
 use libc::{c_char, c_int, c_void};
 
@@ -37,8 +53,8 @@ pub enum IndexedBatchReader {}
 pub enum IndexedBatchArchiver {}
 pub enum MutableBatch {}
 /// Opaque — struct definition is private to C (`src/internal/`).
-/// All access through `mmapq_batch_iterator_advance`, `mmapq_batch_iterator_current_data_ffi`,
-/// etc. Zero-sized in Rust — never allocated or accessed directly.
+/// All access through `mmapq_batch_iterator_next`. Zero-sized in Rust — never
+/// allocated or accessed directly.
 #[repr(C)]
 pub struct BatchPayloadIterator {
     _private: [u8; 0],
@@ -195,7 +211,7 @@ pub struct ReadingContext {
 /// Populated by `mmapq_indexed_batch_reader_read()` and `mmapq_indexed_batch_poller_poll()`.
 ///
 /// The `iterator` points to a BatchPayloadIterator positioned **before**
-/// message 0 — call `mmapq_batch_iterator_advance()` before accessing data.
+/// message 0 — read it with `mmapq_batch_iterator_next()`.
 ///
 /// Fields are valid when `status == MMAPQ_BATCH_ENTRY_AVAILABLE`.
 #[repr(C)]
@@ -903,8 +919,8 @@ extern "C" {
         end: i64,
         chunk_size_mb: c_int,
         start_index_mode: c_int,
-        include: QueueFilterFn,
-        exclude: QueueFilterFn,
+        include: BatchQueueFilterFn,
+        exclude: BatchQueueFilterFn,
         ctx: *mut c_void,
     ) -> i64;
 
@@ -974,16 +990,6 @@ extern "C" {
 /* ── BatchPayloadIterator ─────────────────────────────────────────────────── */
 
 extern "C" {
-    pub fn mmapq_batch_iterator_read_message_count(
-        it: *mut BatchPayloadIterator,
-        batch_offset: i64,
-    ) -> i32;
-
-    pub fn mmapq_batch_iterator_probe_batch(
-        it: *mut BatchPayloadIterator,
-        offset: i64,
-    ) -> i64;
-
     pub fn mmapq_batch_iterator_init(
         it: *mut BatchPayloadIterator,
         batch_offset: i64,
@@ -991,16 +997,7 @@ extern "C" {
         start_msg_index: i32,
     ) -> *mut BatchPayloadIterator;
 
-    pub fn mmapq_batch_iterator_advance(it: *mut BatchPayloadIterator) -> c_int;
     pub fn mmapq_batch_iterator_next(iterator: *mut BatchPayloadIterator, data: *mut *const c_void, length: *mut i32) -> c_int;
-
-    pub fn mmapq_batch_iterator_current_data_ffi(
-        it: *const BatchPayloadIterator,
-    ) -> *const c_void;
-
-    pub fn mmapq_batch_iterator_current_length_ffi(
-        it: *const BatchPayloadIterator,
-    ) -> i32;
 }
 
 // layout_tests deleted — BatchPayloadIterator is now opaque.

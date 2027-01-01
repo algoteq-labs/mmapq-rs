@@ -220,7 +220,7 @@ impl BatchWriter<'_> {
     /// Append all remaining messages from a BatchPayloadIterator into this batch.
     ///
     /// The iterator advances before copying: the last yielded message is not copied again.
-    /// Useful for echoing an entire batch: call `mmapq_batch_iterator_advance()` to
+    /// Useful for echoing an entire batch: call `mmapq_batch_iterator_next()` to
     /// inspect the first message, then call `append_remaining_from()` — it
     /// starts from wherever the iterator currently is.
     ///

@@ -55,6 +55,10 @@ jobs:
           cargo run --locked --example restart
       - name: Binding coverage gate (every public binding method directly tested)
         run: bash c/scripts/check_binding_coverage.sh --rust .
+      - name: C signature gate (every declaration in src/ffi.rs has the type of the C header)
+        run: |
+          python3 scripts/check_ffi_signatures.py
+          python3 scripts/check_ffi_signatures.py --self-test
       - name: Error-code mirror gate (map_rc and its test name each code as error-codes.md does)
         run: bash c/scripts/check_error_codes.sh --rust .
       # Fails if any unsafe block, unsafe impl or unsafe fn lacks its SAFETY
