@@ -2,6 +2,10 @@
 name = "mmapq"
 version = "0.3.0-dev"
 edition = "2021"
+# The oldest Rust that builds the crate, its examples and its tests: the one in
+# Ubuntu 24.04. CI builds with it. Raising it is a change for users: say so in
+# the release notes.
+rust-version = "1.75"
 description = "Idiomatic Rust bindings for mmapq — low-latency shared-memory indexed queue"
 license = "BSD-3-Clause"
 repository = "https://github.com/algoteq-labs/mmapq-rs"

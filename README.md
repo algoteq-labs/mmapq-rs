@@ -86,7 +86,7 @@ generated code is the same FFI calls you would write by hand.
 
 Add the crate from crates.io — `cargo add mmapq` — or in `Cargo.toml`:
 `mmapq = "0.2"`. Building it compiles the vendored C library, so a C
-compiler must be installed (`cc`/`gcc`).
+compiler must be installed (`cc`/`gcc`). Needs Rust 1.75 or later.
 
 To build against this repository instead (unreleased changes), clone it
 with its C submodule — `git clone --recurse-submodules

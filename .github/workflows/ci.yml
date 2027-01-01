@@ -71,6 +71,13 @@ jobs:
           -D clippy::undocumented_unsafe_blocks
           -D clippy::missing_safety_doc
           -D unsafe_op_in_unsafe_fn
+      - name: Build with the oldest supported Rust (rust-version in Cargo.toml)
+        run: |
+          set -euo pipefail
+          oldest=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "$oldest" --profile minimal
+          cargo "+$oldest" --version
+          cargo "+$oldest" build --locked --all-targets --target-dir "$RUNNER_TEMP/oldest"
 
   package:
     name: Package (crate)${{ matrix.suffix }}

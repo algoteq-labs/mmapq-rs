@@ -95,8 +95,7 @@ fn reading_context_layout_matches_c() {
     // SAFETY: all-zero is a valid bit pattern for every field (integers and
     // raw pointers only) and only field addresses are read. Precedent:
     // src/batch/batch_queue.rs:145. `offset_of!` would do this without
-    // unsafe but needs rustc 1.77; the toolchain is 1.75 (accepted
-    // constraint).
+    // unsafe but needs rustc 1.77; the crate supports 1.75 (Cargo.toml).
     let ctx: ffi::ReadingContext = unsafe { std::mem::zeroed() };
     let base = std::ptr::addr_of!(ctx) as usize;
     check(&c, "rc.size", 40, Some(std::mem::size_of_val(&ctx)));

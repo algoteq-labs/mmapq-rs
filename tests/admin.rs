@@ -136,12 +136,16 @@ fn admin_errors_carry_the_errno() {
 #[test]
 fn facts_layout_matches_c() {
     use mmapq::ffi::MmapqAppenderIdFacts as F;
-    use std::mem::{align_of, offset_of, size_of};
+    use std::mem::{align_of, size_of};
+    // `offset_of!` needs Rust 1.77; the crate supports 1.75.
+    // SAFETY: all-zero is a valid value for every field (integers only).
+    let f: F = unsafe { std::mem::zeroed() };
+    let at = |field: usize| field - std::ptr::addr_of!(f) as usize;
     assert_eq!(size_of::<F>(), 40);
     assert_eq!(align_of::<F>(), 8);
-    assert_eq!(offset_of!(F, has_meta), 4);
-    assert_eq!(offset_of!(F, payload_files), 8);
-    assert_eq!(offset_of!(F, payload_bytes), 16);
-    assert_eq!(offset_of!(F, has_mtime), 24);
-    assert_eq!(offset_of!(F, latest_mtime), 32);
+    assert_eq!(at(std::ptr::addr_of!(f.has_meta) as usize), 4);
+    assert_eq!(at(std::ptr::addr_of!(f.payload_files) as usize), 8);
+    assert_eq!(at(std::ptr::addr_of!(f.payload_bytes) as usize), 16);
+    assert_eq!(at(std::ptr::addr_of!(f.has_mtime) as usize), 24);
+    assert_eq!(at(std::ptr::addr_of!(f.latest_mtime) as usize), 32);
 }
