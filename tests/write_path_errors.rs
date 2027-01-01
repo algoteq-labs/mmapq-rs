@@ -36,7 +36,7 @@ fn config(base: &std::path::Path, rt: &Runtime) -> QueueConfig {
 fn assert_eio_at_once<T: std::fmt::Debug>(op: impl FnOnce() -> Result<T, MmapError>) {
     let t = Instant::now();
     let r = op();
-    assert!(matches!(r, Err(MmapError::Eio)), "expected Eio, got {r:?}");
+    assert!(matches!(r, Err(MmapError::Eio { .. })), "expected Eio, got {r:?}");
     assert!(t.elapsed() < Duration::from_secs(1), "took {:?}", t.elapsed());
 }
 

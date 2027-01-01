@@ -13,7 +13,7 @@
 
 use std::ffi::CString;
 
-use crate::error::{map_rc, MmapError};
+use crate::error::{invalid, map_rc, MmapError};
 use crate::ffi;
 
 /// A dedicated background thread that polls registered Executables.
@@ -38,7 +38,7 @@ impl Runtime {
     /// Create a new Runtime with the given configuration.
     pub fn new(config: RuntimeConfig) -> Result<Self, MmapError> {
         let name = CString::new(config.name)
-            .map_err(|_| MmapError::Internal("runtime name contains null byte".into()))?;
+            .map_err(|_| invalid("runtime name contains a NUL byte"))?;
 
         let idle = config.idle_strategy.into_c_ptr()?;
 
@@ -337,7 +337,7 @@ mod tests {
     fn test_set_affinity_out_of_range_is_invalid_argument() {
         let rt = Runtime::region_mapper().unwrap();
         for cpu in [1_000_000u32, u32::MAX] {
-            assert!(matches!(rt.set_affinity(cpu), Err(MmapError::InvalidArgument)),
+            assert!(matches!(rt.set_affinity(cpu), Err(MmapError::InvalidArgument(_))),
                 "cpu {cpu}: {:?}", rt.set_affinity(cpu));
         }
         assert!(!rt.is_closed(), "a rejected pin must leave the runtime open");

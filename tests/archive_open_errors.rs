@@ -44,7 +44,7 @@ fn single_not_created_is_file_not_found_then_succeeds() {
     }
     drop(a);
     ar.archive_up_to_index(1).unwrap(); // retryable on the same archiver
-    assert!(matches!(ar.archive_up_to_index(-1), Err(MmapError::InvalidArgument)));
+    assert!(matches!(ar.archive_up_to_index(-1), Err(MmapError::InvalidArgument(_))));
 }
 
 #[test]

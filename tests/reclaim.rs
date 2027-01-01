@@ -181,7 +181,7 @@ fn single_nul_rejected() {
     let arch = q.create_archiver().unwrap();
     assert!(matches!(
         arch.reclaim_files(&["a\0b"]),
-        Err(MmapError::InvalidArgument)
+        Err(MmapError::InvalidArgument(_))
     ));
 }
 

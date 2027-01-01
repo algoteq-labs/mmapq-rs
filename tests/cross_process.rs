@@ -64,7 +64,7 @@ fn test_rust_client_c_echo_server() {
 
     let mut appender = q_req.create_appender().expect("create appender");
     let mut poller = q_res.create_poller().expect("create poller");
-    poller.move_to_end();
+    poller.move_to_end().unwrap();
 
     // Send 100 messages
     for i in 0..100 {
@@ -150,7 +150,7 @@ fn test_rust_client_c_batch_echo_server() {
 
     let mut appender = q_req.create_appender().expect("create appender");
     let mut poller = q_res.create_poller().expect("create poller");
-    poller.move_to_end();
+    poller.move_to_end().unwrap();
 
     // Send 50 batch messages
     for i in 0..50 {

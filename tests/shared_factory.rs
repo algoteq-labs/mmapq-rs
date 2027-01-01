@@ -47,7 +47,7 @@ fn shared_factory_participants_discover_late_metadata() {
                 ready.wait();
                 published.wait();
                 let (mut reader, mut poller) = before.unwrap_or_else(|panic| resume_unwind(panic));
-                assert_eq!(reader.start_index(), 17);
+                assert_eq!(reader.start_index().unwrap(), 17);
                 assert_eq!(reader.read(17).unwrap().available().unwrap().data(), b"seed");
                 assert_eq!(poller.poll(|index, _, payload| {
                     assert_eq!(index, 17);

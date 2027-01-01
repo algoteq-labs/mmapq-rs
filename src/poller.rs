@@ -19,7 +19,7 @@ use std::cell::UnsafeCell;
 use std::marker::PhantomData;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
-use crate::error::{map_rc, MmapError};
+use crate::error::{index_or_error, map_rc, yes_or_error, MmapError};
 use crate::ffi;
 use crate::types::{NextMove, PollResult};
 
@@ -181,39 +181,74 @@ impl IndexedPoller {
         }
     }
 
-    /// Move the cursor to a specific index.
-    /// Returns `true` if the position is valid (not archived, not too far ahead).
-    pub fn move_to_index(&mut self, index: i64) -> bool {
+    /// Move the cursor to a specific index, from the start index to one past the
+    /// last committed entry. `Ok(false)` if there is no such position: the index is
+    /// archived, too far ahead or out of range. The cursor then stays.
+    ///
+    /// If `index` itself cannot be read but the entry before it can, the position
+    /// is valid and the next poll reports the error.
+    ///
+    /// A queue that does not exist yet is empty, so moving to index 0 succeeds.
+    /// The position holds: if entries are written and archived before the first
+    /// poll, that poll returns `PollResult::Archived`.
+    ///
+    /// `Err` if the queue could not be read. The cursor is then where it was.
+    /// Do not poll as if it had moved; repeat the call, after `MapTimedOut` at
+    /// once, otherwise after the cause is fixed.
+    pub fn move_to_index(&mut self, index: i64) -> Result<bool, MmapError> {
         // SAFETY: The poller is owned and thread-confined; safe callbacks cannot retain a
         // payload/cursor or overlap another operation on this handle. Its runtime
         // remains live during lookup/reposition, and Drop closes it exactly once.
-        unsafe { ffi::mmapq_indexed_poller_move_to_index(self.inner, index) != 0 }
+        let (answer, error) = unsafe {
+            (ffi::mmapq_indexed_poller_move_to_index(self.inner, index), ffi::mmapq_indexed_poller_last_error(self.inner))
+        };
+        yes_or_error(answer, error)
     }
 
-    /// Move the cursor to one past the last committed entry.
-    /// After this call, `poll()` returns `EndOfStream` until a new message arrives.
-    pub fn move_to_end(&mut self) -> bool {
+    /// Move the cursor to one past the last committed entry. After this call,
+    /// `poll()` returns `EndOfStream` until a new entry arrives.
+    ///
+    /// `Err` if the queue could not be read. The cursor is then where it was.
+    /// Do not poll as if it had moved; repeat the call, after `MapTimedOut` at
+    /// once, otherwise after the cause is fixed.
+    pub fn move_to_end(&mut self) -> Result<(), MmapError> {
         // SAFETY: The poller is owned and thread-confined; safe callbacks cannot retain a
         // payload/cursor or overlap another operation on this handle. Its runtime
         // remains live during lookup/reposition, and Drop closes it exactly once.
-        unsafe { ffi::mmapq_indexed_poller_move_to_end(self.inner) != 0 }
+        let (answer, error) = unsafe {
+            (ffi::mmapq_indexed_poller_move_to_end(self.inner), ffi::mmapq_indexed_poller_last_error(self.inner))
+        };
+        yes_or_error(answer, error).map(|_| ())
     }
 
-    /// Move the cursor to the last committed entry.
-    /// Returns `false` if the queue is empty.
-    pub fn move_to_last(&mut self) -> bool {
+    /// Move the cursor to the last committed entry. `Ok(false)` if there is none.
+    ///
+    /// `Err` if the queue could not be read. The cursor is then where it was.
+    /// Do not poll as if it had moved; repeat the call, after `MapTimedOut` at
+    /// once, otherwise after the cause is fixed.
+    pub fn move_to_last(&mut self) -> Result<bool, MmapError> {
         // SAFETY: The poller is owned and thread-confined; safe callbacks cannot retain a
         // payload/cursor or overlap another operation on this handle. Its runtime
         // remains live during lookup/reposition, and Drop closes it exactly once.
-        unsafe { ffi::mmapq_indexed_poller_move_to_last(self.inner) != 0 }
+        let (answer, error) = unsafe {
+            (ffi::mmapq_indexed_poller_move_to_last(self.inner), ffi::mmapq_indexed_poller_last_error(self.inner))
+        };
+        yes_or_error(answer, error)
     }
 
-    /// Move the cursor to the earliest valid entry (start index).
-    pub fn move_to_start(&mut self) -> bool {
+    /// Move the cursor to the first entry that is not archived.
+    ///
+    /// `Err` if the queue could not be read. The cursor is then where it was.
+    /// Do not poll as if it had moved; repeat the call, after `MapTimedOut` at
+    /// once, otherwise after the cause is fixed.
+    pub fn move_to_start(&mut self) -> Result<(), MmapError> {
         // SAFETY: The poller is owned and thread-confined; safe callbacks cannot retain a
         // payload/cursor or overlap another operation on this handle. Its runtime
         // remains live during lookup/reposition, and Drop closes it exactly once.
-        unsafe { ffi::mmapq_indexed_poller_move_to_start(self.inner) != 0 }
+        let (answer, error) = unsafe {
+            (ffi::mmapq_indexed_poller_move_to_start(self.inner), ffi::mmapq_indexed_poller_last_error(self.inner))
+        };
+        yes_or_error(answer, error).map(|_| ())
     }
 
     /// The index the next poll will read.
@@ -232,20 +267,30 @@ impl IndexedPoller {
         unsafe { ffi::mmapq_indexed_poller_current_index(self.inner) }
     }
 
-    /// The lowest readable index (0 for non-archivable queues).
-    pub fn start_index(&self) -> i64 {
+    /// The lowest readable index (fixed at creation for non-archivable queues; it
+    /// may be non-zero). 0 for a queue that does not exist yet.
+    ///
+    /// `Err` if the queue could not be read. Do not take that for a new queue.
+    pub fn start_index(&self) -> Result<i64, MmapError> {
         // SAFETY: The poller is owned and thread-confined; safe callbacks cannot retain a
         // payload/cursor or overlap another operation on this handle. Its runtime
         // remains live during lookup/reposition, and Drop closes it exactly once.
-        unsafe { ffi::mmapq_indexed_poller_start_index(self.inner) }
+        let (answer, error) = unsafe {
+            (ffi::mmapq_indexed_poller_start_index(self.inner), ffi::mmapq_indexed_poller_last_error(self.inner))
+        };
+        index_or_error(answer, error)
     }
 
-    /// Check whether a committed entry exists at the given index.
-    pub fn exists(&self, index: i64) -> bool {
+    /// Check whether a committed entry exists at the given index. `Err` if it could
+    /// not be read.
+    pub fn exists(&self, index: i64) -> Result<bool, MmapError> {
         // SAFETY: The poller is owned and thread-confined; safe callbacks cannot retain a
         // payload/cursor or overlap another operation on this handle. Its runtime
         // remains live during lookup/reposition, and Drop closes it exactly once.
-        unsafe { ffi::mmapq_indexed_poller_exists(self.inner, index) != 0 }
+        let (answer, error) = unsafe {
+            (ffi::mmapq_indexed_poller_exists(self.inner, index), ffi::mmapq_indexed_poller_last_error(self.inner))
+        };
+        yes_or_error(answer, error)
     }
 }
 

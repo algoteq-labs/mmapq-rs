@@ -5,7 +5,7 @@
 use std::marker::PhantomData;
 
 use crate::batch::BatchMessageIter;
-use crate::error::{map_rc, MmapError};
+use crate::error::{index_or_error, map_rc, MmapError};
 use crate::ffi;
 use crate::reader::ReadResult;
 use crate::types::BatchEntryStatus;
@@ -114,20 +114,32 @@ impl IndexedBatchReader {
         }
     }
 
-    /// Highest committed batch index found. A fresh reader returns `-1` when
-    /// nothing is committed at or above `start_index()` (including after
-    /// full archiving) or discovery fails. A reused reader can retain a
-    /// cached index below the current start. Check `read` for availability
-    /// and errors. This wrapper does not expose C's `last_error`.
-    pub fn last_index(&mut self) -> i64 {
-        // SAFETY: The exclusive reader borrow excludes batch views while C searches header mappings.
-        unsafe { ffi::mmapq_indexed_batch_reader_last_index(self.inner) }
+    /// Highest committed index found, or -1 if nothing is committed at or above
+    /// `start_index()` (an empty queue, one that does not exist yet, or one that
+    /// is fully archived). A reused reader can retain a cached index below the
+    /// current start, so check what `read` returns.
+    ///
+    /// `Err` if the queue could not be read.
+    pub fn last_index(&mut self) -> Result<i64, MmapError> {
+        // SAFETY: The exclusive borrow excludes outstanding views while C may map the
+        // queue; the handle stays live for both calls.
+        let (index, error) = unsafe {
+            (ffi::mmapq_indexed_batch_reader_last_index(self.inner), ffi::mmapq_indexed_batch_reader_last_error(self.inner))
+        };
+        index_or_error(index, error)
     }
 
-    /// The lowest readable batch index.
-    pub fn start_index(&mut self) -> i64 {
-        // SAFETY: The live reader is exclusively borrowed while C may initialize metadata.
-        unsafe { ffi::mmapq_indexed_batch_reader_start_index(self.inner) }
+    /// The lowest readable index (may be nonzero at creation). 0 for a queue that
+    /// does not exist yet.
+    ///
+    /// `Err` if the queue could not be read. Do not take that for a new queue.
+    pub fn start_index(&mut self) -> Result<i64, MmapError> {
+        // SAFETY: The exclusive borrow excludes outstanding views while C may map the
+        // queue; the handle stays live for both calls.
+        let (index, error) = unsafe {
+            (ffi::mmapq_indexed_batch_reader_start_index(self.inner), ffi::mmapq_indexed_batch_reader_last_error(self.inner))
+        };
+        index_or_error(index, error)
     }
 }
 

@@ -38,5 +38,5 @@ fn path_through_a_file_is_eio() {
     let base = scratch("file").join("file");
     std::fs::write(&base, b"").unwrap();
     let q = IndexedQueue::create(config(&base, &rt)).unwrap();
-    assert!(matches!(q.create_appender(), Err(MmapError::Eio)));
+    assert!(matches!(q.create_appender(), Err(MmapError::Eio { .. })));
 }

@@ -61,7 +61,7 @@ impl Loop {
 fn assert_eio_at_once<T: std::fmt::Debug>(op: impl FnOnce() -> Result<T, MmapError>) {
     let t = Instant::now();
     let r = op();
-    assert!(matches!(r, Err(MmapError::Eio)), "expected Eio, got {r:?}");
+    assert!(matches!(r, Err(MmapError::Eio { .. })), "expected Eio, got {r:?}");
     assert!(t.elapsed() < Duration::from_secs(1), "took {:?}", t.elapsed());
 }
 
@@ -98,12 +98,12 @@ fn unreadable_header_file_is_eio_not_end_of_stream() {
     assert_eq!(next, 32768); // header file 0 delivered, then Eio
     assert_eio_at_once(|| drain(&mut p, &mut next)); // a retry fails the same way
     assert_eio_at_once(|| r.read(32770).map(|_| ()));
-    assert_eq!(r.last_index(), -1); // cannot see past the unreadable file
+    assert!(matches!(r.last_index(), Err(MmapError::Eio { .. }))); // cannot see past the unreadable file
     blocked.restore();
     assert!(matches!(drain(&mut p, &mut next), Ok(PollResult::EndOfStream)));
     assert_eq!(next, HDR_SI + 20);
     assert!(matches!(r.read(32770), Ok(ReadResult::Available(_))));
-    assert_eq!(r.last_index(), HDR_SI + 19);
+    assert_eq!(r.last_index().unwrap(), HDR_SI + 19);
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn unreadable_payload_file_is_eio_not_corrupt() {
     assert_eio_at_once(|| drain(&mut p, &mut next));
     assert_eq!(next, 256); // payload file 0 delivered, then Eio
     assert_eio_at_once(|| r.read(299).map(|_| ()));
-    assert_eq!(r.last_index(), 299); // the headers are readable
+    assert_eq!(r.last_index().unwrap(), 299); // the headers are readable
     blocked.restore();
     assert!(matches!(drain(&mut p, &mut next), Ok(PollResult::EndOfStream)));
     assert_eq!(next, 300);

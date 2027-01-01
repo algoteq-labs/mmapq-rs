@@ -27,17 +27,17 @@ fn single_last_index_after_full_archive() {
     let mut a = q.create_appender().unwrap();
     assert_eq!(a.append(b"x").unwrap(), 0);
     let mut cached = q.create_reader().unwrap();
-    assert_eq!((cached.start_index(), cached.last_index()), (0, 0));
+    assert_eq!((cached.start_index().unwrap(), cached.last_index().unwrap()), (0, 0));
 
     let mut arch = q.create_archiver().unwrap();
     arch.archive_up_to_index(1).unwrap();
     let mut fresh = q.create_reader().unwrap();
-    assert_eq!((cached.start_index(), cached.last_index()), (1, 0));
-    assert_eq!((fresh.start_index(), fresh.last_index()), (1, -1));
+    assert_eq!((cached.start_index().unwrap(), cached.last_index().unwrap()), (1, 0));
+    assert_eq!((fresh.start_index().unwrap(), fresh.last_index().unwrap()), (1, -1));
 
     assert_eq!(a.append(b"y").unwrap(), 1);
-    assert_eq!((cached.start_index(), cached.last_index()), (1, 1));
-    assert_eq!((fresh.start_index(), fresh.last_index()), (1, 1));
+    assert_eq!((cached.start_index().unwrap(), cached.last_index().unwrap()), (1, 1));
+    assert_eq!((fresh.start_index().unwrap(), fresh.last_index().unwrap()), (1, 1));
     drop((a, cached, fresh, arch, q));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -55,17 +55,17 @@ fn batch_last_index_after_full_archive() {
     let mut a = q.create_appender().unwrap();
     assert_eq!(a.append_and_commit(b"x").unwrap(), 0);
     let mut cached = q.create_reader().unwrap();
-    assert_eq!((cached.start_index(), cached.last_index()), (0, 0));
+    assert_eq!((cached.start_index().unwrap(), cached.last_index().unwrap()), (0, 0));
 
     let mut arch = q.create_archiver().unwrap();
     arch.archive_up_to_index(1).unwrap();
     let mut fresh = q.create_reader().unwrap();
-    assert_eq!((cached.start_index(), cached.last_index()), (1, 0));
-    assert_eq!((fresh.start_index(), fresh.last_index()), (1, -1));
+    assert_eq!((cached.start_index().unwrap(), cached.last_index().unwrap()), (1, 0));
+    assert_eq!((fresh.start_index().unwrap(), fresh.last_index().unwrap()), (1, -1));
 
     assert_eq!(a.append_and_commit(b"y").unwrap(), 1);
-    assert_eq!((cached.start_index(), cached.last_index()), (1, 1));
-    assert_eq!((fresh.start_index(), fresh.last_index()), (1, 1));
+    assert_eq!((cached.start_index().unwrap(), cached.last_index().unwrap()), (1, 1));
+    assert_eq!((fresh.start_index().unwrap(), fresh.last_index().unwrap()), (1, 1));
     drop((a, cached, fresh, arch, q));
     let _ = std::fs::remove_dir_all(&dir);
 }

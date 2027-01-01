@@ -142,7 +142,7 @@ fn test_single_process_move_to_index() {
     let mut reader = q.create_poller().unwrap();
 
     // Skip to index 1 and read it
-    assert!(reader.move_to_index(1));
+    assert!(reader.move_to_index(1).unwrap());
     let result = reader
         .poll(|_idx, _aid, data| {
             assert_eq!(data, b"second");
@@ -167,7 +167,7 @@ fn test_reader_metadata() {
     let mut reader = q.create_reader().unwrap();
 
     // Check last_index
-    assert_eq!(reader.last_index(), last_idx);
+    assert_eq!(reader.last_index().unwrap(), last_idx);
 
     // Check individual reads
     for i in 0..=last_idx {

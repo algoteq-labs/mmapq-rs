@@ -7,7 +7,7 @@
 use std::ffi::CString;
 use std::marker::PhantomData;
 
-use crate::error::{map_rc, MmapError};
+use crate::error::{invalid, map_rc, MmapError};
 use crate::ffi;
 use crate::runtime::Runtime;
 
@@ -48,9 +48,9 @@ impl IndexedQueue {
     /// removed (doc/unsafe-audit.md U1).
     pub fn create(mut config: QueueConfig) -> Result<Self, MmapError> {
         let dir = CString::new(config.directory.as_str())
-            .map_err(|_| MmapError::Internal("directory contains null byte".into()))?;
+            .map_err(|_| invalid("directory contains a NUL byte"))?;
         let name = CString::new(config.queue_name.as_str())
-            .map_err(|_| MmapError::Internal("queue name contains null byte".into()))?;
+            .map_err(|_| invalid("queue name contains a NUL byte"))?;
 
         let write_rt = config
             .write_runtime

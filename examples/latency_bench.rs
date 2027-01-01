@@ -72,7 +72,7 @@ impl LatencyProbe {
         let q_res = IndexedQueue::create(res_cfg).expect("create response queue");
         let appender = q_req.create_appender().expect("create appender");
         let mut poller = q_res.create_poller().expect("create poller");
-        poller.move_to_end();
+        poller.move_to_end().unwrap();
 
         Self {
             msg_buffer: vec![0u8; msg_size],

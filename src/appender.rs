@@ -12,7 +12,7 @@
 
 use std::marker::PhantomData;
 
-use crate::error::{checked_len, map_rc, MmapError};
+use crate::error::{checked_len, invalid, map_rc, MmapError};
 use crate::ffi;
 use crate::uncommitted::UncommittedIter;
 
@@ -33,8 +33,8 @@ impl IndexedAppender {
     ///
     /// Returns the queue index at which the message was committed,
     /// or `Err(MapTimedOut)` on mapping timeout.
-    /// Returns `Err(InvalidArgument)` if `data` is empty or exceeds the
-    /// maximum message length of `region_size - 4` bytes.
+    /// Returns `Err(InvalidArgument)` if `data` is empty, and
+    /// `Err(MessageTooLong)` if it exceeds `region_size - 4` bytes.
     /// Returns `Err(Eio)` if the next queue file cannot be created, opened
     /// or mapped (permission, filesystem: fix the cause, then retry the same
     /// call), and `Err(Corrupt)` if the payload position is outside the
@@ -42,7 +42,7 @@ impl IndexedAppender {
     /// `mmapq_indexed_appender_append` documents.
     pub fn append(&mut self, data: &[u8]) -> Result<i64, MmapError> {
         if data.is_empty() {
-            return Err(MmapError::InvalidArgument);
+            return Err(invalid("a message cannot be empty"));
         }
         let len = checked_len(data.len())?;
         // SAFETY: The live, thread-confined appender retains its runtime; checked_len
@@ -63,14 +63,14 @@ impl IndexedAppender {
     /// is called with the returned payload offset.
     ///
     /// Returns the payload offset, or `Err(MapTimedOut)` on mapping timeout.
-    /// Returns `Err(InvalidArgument)` if `data` is empty or exceeds the
-    /// maximum message length of `region_size - 4` bytes.
+    /// Returns `Err(InvalidArgument)` if `data` is empty, and
+    /// `Err(MessageTooLong)` if it exceeds `region_size - 4` bytes.
     /// Returns `Err(Eio)` if the next queue file cannot be created, opened
     /// or mapped (fix the cause, then retry the same call), and
     /// `Err(OutOfMemory)` if the set of outstanding offsets cannot grow.
     pub fn append_uncommitted(&mut self, data: &[u8]) -> Result<i64, MmapError> {
         if data.is_empty() {
-            return Err(MmapError::InvalidArgument);
+            return Err(invalid("a message cannot be empty"));
         }
         let len = checked_len(data.len())?;
         // SAFETY: The live, thread-confined appender retains its runtime; checked_len
@@ -93,7 +93,9 @@ impl IndexedAppender {
     ///
     /// `payload_offset` is the value returned by `append_uncommitted()`.
     /// Returns the queue index assigned to this message,
-    /// or an `MMAPQ_*` error code on failure.
+    /// `Err(InvalidArgument)` if the offset is not outstanding (never written by
+    /// this appender, or already committed), or `Err(Overtaken)` if archiving
+    /// has passed it: append the message again from your own copy.
     pub fn commit(&mut self, payload_offset: i64) -> Result<i64, MmapError> {
         // SAFETY: The live appender is exclusively borrowed. C encodes the numeric offset;
         // this operation does not dereference it as a Rust pointer.
@@ -111,7 +113,7 @@ impl IndexedAppender {
     /// Yields `(offset, payload)` pairs from the archive line onward; commit
     /// a found offset with `commit()` — any subset, any order, same session
     /// or after rejoin. Not committing = skip; an offset archiving has
-    /// overtaken returns `Err(InvalidArgument)`. The `&mut self` borrow
+    /// overtaken returns `Err(Overtaken)`. The `&mut self` borrow
     /// enforces the no-append-while-iterating rule at compile time.
     /// Archiving may remove messages the walk has not reached, even after
     /// an undo. Returns `Err(Corrupt)` on a zero archive line — a corrupt
@@ -162,8 +164,7 @@ impl IndexedAppender {
     /// `max(start_offset, archive_offset)` — equal to the archive line when
     /// `start_offset` is not ahead of it (CAND-54 L(ii)). A payload appended
     /// uncommitted below the commit floor `max(start_offset, archive_offset)`
-    /// can no longer be committed (`commit` returns
-    /// `MmapError::InvalidArgument`; CAND-54 ruling 1).
+    /// can no longer be committed (`commit` returns `MmapError::Overtaken`).
     pub fn start_offset(&self) -> i64 {
         // SAFETY: The thread-confined handle stays live; this query returns a scalar, not a borrow.
         unsafe { ffi::mmapq_indexed_appender_start_offset(self.inner) }
@@ -241,7 +242,7 @@ mod tests {
 
         let big = vec![0u8; 32768];
         let err = a.append(&big).unwrap_err();
-        assert!(matches!(err, MmapError::InvalidArgument));
+        assert!(matches!(err, MmapError::MessageTooLong));
 
         let next = a.append(b"after").unwrap();
         assert_eq!(next, 1);
@@ -269,7 +270,7 @@ mod tests {
 
         let big = vec![0u8; 32768];
         let err = a.append_uncommitted(&big).unwrap_err();
-        assert!(matches!(err, MmapError::InvalidArgument));
+        assert!(matches!(err, MmapError::MessageTooLong));
 
         drop(a);
         drop(q);

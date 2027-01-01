@@ -27,8 +27,8 @@ fn create_batch_queue(basename: &str) -> (IndexedBatchQueue, PathBuf) {
 fn verify_normal(dest: &Path, expected_si: i64, expected_li: i64) {
     let q = IndexedQueue::create(QueueConfig::new(dest.to_str().unwrap(), "q")).unwrap();
     let mut r = q.create_reader().unwrap();
-    assert_eq!(r.start_index(), expected_si);
-    assert_eq!(r.last_index(), expected_li);
+    assert_eq!(r.start_index().unwrap(), expected_si);
+    assert_eq!(r.last_index().unwrap(), expected_li);
     assert!(r.read(expected_si).unwrap().available().is_some());
     drop(r);
     drop(q);
@@ -37,8 +37,8 @@ fn verify_normal(dest: &Path, expected_si: i64, expected_li: i64) {
 fn verify_batch(dest: &Path, expected_si: i64, expected_li: i64) {
     let q = IndexedBatchQueue::create(QueueConfig::new(dest.to_str().unwrap(), "q")).unwrap();
     let mut r = q.create_reader().unwrap();
-    assert_eq!(r.start_index(), expected_si);
-    assert_eq!(r.last_index(), expected_li);
+    assert_eq!(r.start_index().unwrap(), expected_si);
+    assert_eq!(r.last_index().unwrap(), expected_li);
     drop(r);
     drop(q);
 }
@@ -94,7 +94,7 @@ fn test_import_preserve() {
     a.append(b"a").unwrap(); a.append(b"b").unwrap();
     let li = a.current_index(); drop(a);
     let mut r = q_src.create_reader().unwrap();
-    let si = r.start_index();
+    let si = r.start_index().unwrap();
     let ep = src_dir.join("export.dat");
     QueueTransfer::export(&mut r, ep.to_str().unwrap(), 0, li, StartIndexMode::Preserve).unwrap();
     drop(r); drop(q_src);
@@ -163,7 +163,7 @@ fn test_copy_preserve() {
     a.append(b"x").unwrap(); a.append(b"y").unwrap();
     let li = a.current_index(); drop(a);
     let mut r = q_src.create_reader().unwrap();
-    let si = r.start_index();
+    let si = r.start_index().unwrap();
     let dest = std::env::temp_dir().join("mmap-rs-transfer-test").join("copy_preserve_dest");
     let _ = std::fs::remove_dir_all(&dest);
     std::fs::create_dir_all(&dest).unwrap();
@@ -264,7 +264,7 @@ fn test_batch_copy_preserve() {
     let mut a = q_src.create_appender().unwrap();
     { let mut b = a.start_batch().unwrap(); b.append(b"bcp").unwrap(); b.commit().unwrap(); }
     let mut r = q_src.create_reader().unwrap();
-    let si = r.start_index();
+    let si = r.start_index().unwrap();
     let dest = std::env::temp_dir().join("mmap-rs-transfer-test").join("batch_copy_preserve_dest");
     let _ = std::fs::remove_dir_all(&dest);
     std::fs::create_dir_all(&dest).unwrap();
@@ -295,7 +295,7 @@ fn test_copy_batch_to_normal_preserve() {
     let mut a = bq_src.create_appender().unwrap();
     { let mut b = a.start_batch().unwrap(); b.append(b"m1").unwrap(); b.append(b"m2").unwrap(); b.commit().unwrap(); }
     let mut r = bq_src.create_reader().unwrap();
-    let si = r.start_index();
+    let si = r.start_index().unwrap();
     let dest = std::env::temp_dir().join("mmap-rs-transfer-test").join("b2n_preserve_dest");
     let _ = std::fs::remove_dir_all(&dest);
     std::fs::create_dir_all(&dest).unwrap();
@@ -328,7 +328,7 @@ fn test_copy_normal_to_batch_preserve() {
     a.append(b"n2b_1").unwrap(); a.append(b"n2b_2").unwrap();
     let li = a.current_index(); drop(a);
     let mut r = q_src.create_reader().unwrap();
-    let si = r.start_index();
+    let si = r.start_index().unwrap();
     let dest = std::env::temp_dir().join("mmap-rs-transfer-test").join("n2b_preserve_dest");
     let _ = std::fs::remove_dir_all(&dest);
     std::fs::create_dir_all(&dest).unwrap();
@@ -353,8 +353,8 @@ fn test_copy_batch_to_normal_preserve_nonzero() {
     let mut a = q.create_appender().unwrap();
     { let mut b = a.start_batch().unwrap(); b.append(b"hello").unwrap(); b.commit().unwrap(); }
     let mut r = q.create_reader().unwrap();
-    assert_eq!(r.start_index(), 100);
-    assert_eq!(r.last_index(), 100);
+    assert_eq!(r.start_index().unwrap(), 100);
+    assert_eq!(r.last_index().unwrap(), 100);
 
     let dest = std::env::temp_dir().join("mmap-rs-transfer-test").join("b2n_nonzero_dest");
     let _ = std::fs::remove_dir_all(&dest);
@@ -382,7 +382,7 @@ fn test_copy_normal_to_batch_preserve_nonzero() {
     a.append(b"world").unwrap();
     let li = a.current_index(); drop(a);
     let mut r = q.create_reader().unwrap();
-    assert_eq!(r.start_index(), 100);
+    assert_eq!(r.start_index().unwrap(), 100);
 
     let dest = std::env::temp_dir().join("mmap-rs-transfer-test").join("n2b_nonzero_dest");
     let _ = std::fs::remove_dir_all(&dest);
@@ -495,7 +495,7 @@ fn test_import_preserves_appender_ids() {
     let mut r_dest = q_dest.create_reader().unwrap();
     let mut seen_id1 = false;
     let mut seen_id2 = false;
-    for i in 0..=r_dest.last_index() {
+    for i in 0..=r_dest.last_index().unwrap() {
         let msg = r_dest.read(i).unwrap().available().unwrap();
         if msg.appender_id() == id1 { seen_id1 = true; }
         if msg.appender_id() == id2 { seen_id2 = true; }

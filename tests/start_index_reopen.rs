@@ -63,7 +63,7 @@ fn reopen_with_higher_start_index_appends_at_tail() {
         }
     }
     assert_eq!(next, 4);
-    assert_eq!(q.create_reader().unwrap().last_index(), 3);
+    assert_eq!(q.create_reader().unwrap().last_index().unwrap(), 3);
 }
 
 #[test]
@@ -79,5 +79,5 @@ fn join_over_unreadable_payload_file_is_eio_not_corrupt() {
     std::fs::remove_file(&path).unwrap();
     std::os::unix::fs::symlink("payload_7_0", &path).unwrap();
     let r = q.create_appender_with_id(7);
-    assert!(matches!(r, Err(MmapError::Eio)), "expected Eio, got {:?}", r.err());
+    assert!(matches!(r, Err(MmapError::Eio { .. })), "expected Eio, got {:?}", r.err());
 }

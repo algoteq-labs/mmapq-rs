@@ -13,7 +13,7 @@ use std::ffi::CString;
 use std::any::Any;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
-use crate::error::MmapError;
+use crate::error::{invalid, MmapError};
 use crate::ffi;
 use crate::reader::IndexedReader;
 use crate::batch::batch_reader::IndexedBatchReader;
@@ -94,7 +94,7 @@ impl QueueTransfer {
         start_index_mode: StartIndexMode,
     ) -> Result<u64, MmapError> {
         let path = CString::new(output_path)
-            .map_err(|_| MmapError::Internal("path contains null byte".into()))?;
+            .map_err(|_| invalid("path contains a NUL byte"))?;
 
         // SAFETY: path is a live NUL-terminated CString and the mode is a static C string.
         // The nullable FILE result is checked before any use.
@@ -152,11 +152,11 @@ impl QueueTransfer {
         on_conflict: ConflictBehavior,
     ) -> Result<u64, MmapError> {
         let path = CString::new(stream_path)
-            .map_err(|_| MmapError::Internal("path contains null byte".into()))?;
+            .map_err(|_| invalid("path contains a NUL byte"))?;
         let dir = CString::new(directory)
-            .map_err(|_| MmapError::Internal("directory contains null byte".into()))?;
+            .map_err(|_| invalid("directory contains a NUL byte"))?;
         let name = CString::new(queue_name)
-            .map_err(|_| MmapError::Internal("queue name contains null byte".into()))?;
+            .map_err(|_| invalid("queue name contains a NUL byte"))?;
 
         // SAFETY: path is a live NUL-terminated CString and the mode is a static C string.
         // The nullable FILE result is checked before any use.
@@ -206,11 +206,11 @@ impl QueueTransfer {
         on_conflict: ConflictBehavior,
     ) -> Result<u64, MmapError> {
         let path = CString::new(stream_path)
-            .map_err(|_| MmapError::Internal("path contains null byte".into()))?;
+            .map_err(|_| invalid("path contains a NUL byte"))?;
         let dir = CString::new(directory)
-            .map_err(|_| MmapError::Internal("directory contains null byte".into()))?;
+            .map_err(|_| invalid("directory contains a NUL byte"))?;
         let name = CString::new(queue_name)
-            .map_err(|_| MmapError::Internal("queue name contains null byte".into()))?;
+            .map_err(|_| invalid("queue name contains a NUL byte"))?;
 
         // SAFETY: path is a live NUL-terminated CString and the mode is a static C string.
         // The nullable FILE result is checked before any use.
@@ -262,9 +262,9 @@ impl QueueTransfer {
         on_conflict: ConflictBehavior,
     ) -> Result<u64, MmapError> {
         let dir = CString::new(dest_dir)
-            .map_err(|_| MmapError::Internal("dest_dir contains null byte".into()))?;
+            .map_err(|_| invalid("destination directory contains a NUL byte"))?;
         let name = CString::new(dest_queue)
-            .map_err(|_| MmapError::Internal("dest_queue contains null byte".into()))?;
+            .map_err(|_| invalid("destination queue name contains a NUL byte"))?;
 
         let mode = to_c_mode(start_index_mode);
         let mut mapper_state = MapperState { callback: mapper, panic: None };
@@ -307,9 +307,9 @@ impl QueueTransfer {
         on_conflict: ConflictBehavior,
     ) -> Result<u64, MmapError> {
         let dir = CString::new(dest_dir)
-            .map_err(|_| MmapError::Internal("dest_dir contains null byte".into()))?;
+            .map_err(|_| invalid("destination directory contains a NUL byte"))?;
         let name = CString::new(dest_queue)
-            .map_err(|_| MmapError::Internal("dest_queue contains null byte".into()))?;
+            .map_err(|_| invalid("destination queue name contains a NUL byte"))?;
 
         let mode = to_c_mode(start_index_mode);
         let mut mapper_state = MapperState { callback: mapper, panic: None };
@@ -352,7 +352,7 @@ impl BatchQueueTransfer {
         start_index_mode: StartIndexMode,
     ) -> Result<u64, MmapError> {
         let path = CString::new(output_path)
-            .map_err(|_| MmapError::Internal("path contains null byte".into()))?;
+            .map_err(|_| invalid("path contains a NUL byte"))?;
 
         // SAFETY: path is a live NUL-terminated CString and the mode is a static C string.
         // The nullable FILE result is checked before any use.
@@ -402,11 +402,11 @@ impl BatchQueueTransfer {
         on_conflict: ConflictBehavior,
     ) -> Result<u64, MmapError> {
         let path = CString::new(stream_path)
-            .map_err(|_| MmapError::Internal("path contains null byte".into()))?;
+            .map_err(|_| invalid("path contains a NUL byte"))?;
         let dir = CString::new(directory)
-            .map_err(|_| MmapError::Internal("directory contains null byte".into()))?;
+            .map_err(|_| invalid("directory contains a NUL byte"))?;
         let name = CString::new(queue_name)
-            .map_err(|_| MmapError::Internal("queue name contains null byte".into()))?;
+            .map_err(|_| invalid("queue name contains a NUL byte"))?;
 
         // SAFETY: path is a live NUL-terminated CString and the mode is a static C string.
         // The nullable FILE result is checked before any use.
@@ -456,11 +456,11 @@ impl BatchQueueTransfer {
         on_conflict: ConflictBehavior,
     ) -> Result<u64, MmapError> {
         let path = CString::new(stream_path)
-            .map_err(|_| MmapError::Internal("path contains null byte".into()))?;
+            .map_err(|_| invalid("path contains a NUL byte"))?;
         let dir = CString::new(directory)
-            .map_err(|_| MmapError::Internal("directory contains null byte".into()))?;
+            .map_err(|_| invalid("directory contains a NUL byte"))?;
         let name = CString::new(queue_name)
-            .map_err(|_| MmapError::Internal("queue name contains null byte".into()))?;
+            .map_err(|_| invalid("queue name contains a NUL byte"))?;
 
         // SAFETY: path is a live NUL-terminated CString and the mode is a static C string.
         // The nullable FILE result is checked before any use.
@@ -512,9 +512,9 @@ impl BatchQueueTransfer {
         on_conflict: ConflictBehavior,
     ) -> Result<u64, MmapError> {
         let dir = CString::new(dest_dir)
-            .map_err(|_| MmapError::Internal("dest_dir contains null byte".into()))?;
+            .map_err(|_| invalid("destination directory contains a NUL byte"))?;
         let name = CString::new(dest_queue)
-            .map_err(|_| MmapError::Internal("dest_queue contains null byte".into()))?;
+            .map_err(|_| invalid("destination queue name contains a NUL byte"))?;
 
         let mode = to_c_mode(start_index_mode);
         let mut mapper_state = MapperState { callback: mapper, panic: None };
@@ -557,9 +557,9 @@ impl BatchQueueTransfer {
         on_conflict: ConflictBehavior,
     ) -> Result<u64, MmapError> {
         let dir = CString::new(dest_dir)
-            .map_err(|_| MmapError::Internal("dest_dir contains null byte".into()))?;
+            .map_err(|_| invalid("destination directory contains a NUL byte"))?;
         let name = CString::new(dest_queue)
-            .map_err(|_| MmapError::Internal("dest_queue contains null byte".into()))?;
+            .map_err(|_| invalid("destination queue name contains a NUL byte"))?;
 
         let mode = to_c_mode(start_index_mode);
         let mut mapper_state = MapperState { callback: mapper, panic: None };

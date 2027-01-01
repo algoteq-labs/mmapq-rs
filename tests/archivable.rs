@@ -157,7 +157,7 @@ fn archiver_archivable_eio_is_retryable() {
     let arch = q.create_archiver().unwrap();
     let restore = break_meta(&dir);
     for _ in 0..2 {
-        assert!(matches!(arch.archivable(), Err(mmapq::MmapError::Eio)));
+        assert!(matches!(arch.archivable(), Err(mmapq::MmapError::Eio { .. })));
     }
     restore();
     assert_eq!(arch.archivable().unwrap(), true); // same archiver
@@ -173,7 +173,7 @@ fn batch_archiver_archivable_eio_is_retryable() {
     let arch = q.create_archiver().unwrap();
     let restore = break_meta(&dir);
     for _ in 0..2 {
-        assert!(matches!(arch.archivable(), Err(mmapq::MmapError::Eio)));
+        assert!(matches!(arch.archivable(), Err(mmapq::MmapError::Eio { .. })));
     }
     restore();
     assert_eq!(arch.archivable().unwrap(), true);
@@ -214,8 +214,8 @@ fn archiver_listing_scan_eio() {
     arch.archive_up_to_index(1).unwrap();
     let before = arch.archivable_files().unwrap();
     let restore = unreadable_dir(&dir);
-    assert!(matches!(arch.archivable_files(), Err(mmapq::MmapError::Eio)));
-    assert!(matches!(arch.reclaim_files(&["/nonexistent/payload_0_0"]), Err(mmapq::MmapError::Eio)));
+    assert!(matches!(arch.archivable_files(), Err(mmapq::MmapError::Eio { .. })));
+    assert!(matches!(arch.reclaim_files(&["/nonexistent/payload_0_0"]), Err(mmapq::MmapError::Eio { .. })));
     restore();
     assert_eq!(arch.archivable_files().unwrap(), before);
 }
@@ -238,8 +238,8 @@ fn batch_archiver_listing_scan_eio() {
     arch.archive_up_to_index(1).unwrap();
     let before = arch.archivable_files().unwrap();
     let restore = unreadable_dir(&dir);
-    assert!(matches!(arch.archivable_files(), Err(mmapq::MmapError::Eio)));
-    assert!(matches!(arch.reclaim_files(&["/nonexistent/payload_0_0"]), Err(mmapq::MmapError::Eio)));
+    assert!(matches!(arch.archivable_files(), Err(mmapq::MmapError::Eio { .. })));
+    assert!(matches!(arch.reclaim_files(&["/nonexistent/payload_0_0"]), Err(mmapq::MmapError::Eio { .. })));
     restore();
     assert_eq!(arch.archivable_files().unwrap(), before);
 }

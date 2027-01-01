@@ -47,7 +47,7 @@ fn recover(dir: &str) {
     let mut a = single.create_appender_with_id(LANE).unwrap();
     let mut r = single.create_reader().unwrap();
     // Known prefix in a one-lane, non-archivable queue. Abort on ambiguity.
-    assert_eq!(r.last_index(), 0);
+    assert_eq!(r.last_index().unwrap(), 0);
     assert_eq!(r.read(0).unwrap().available().unwrap().data(), RECORDS[0]);
     let mut pending = Vec::new();
     {
@@ -63,7 +63,7 @@ fn recover(dir: &str) {
         assert_eq!(a.commit(*off).unwrap(), i as i64);
         assert_eq!(r.read(i as i64).unwrap().available().unwrap().data(), expected);
     }
-    assert_eq!(r.last_index(), 2);
+    assert_eq!(r.last_index().unwrap(), 2);
 
     let mut b = batch.create_appender_with_id(LANE).unwrap();
     let staged = b.join_completed_open_batch().expect("expected the interrupted group");
@@ -72,7 +72,7 @@ fn recover(dir: &str) {
     writeln!(journal, "{staged}").unwrap();
     journal.sync_all().unwrap();
     let mut br = batch.create_reader().unwrap();
-    assert_eq!(br.last_index(), 0);
+    assert_eq!(br.last_index().unwrap(), 0);
     {
         let mut opening = br.read(0).unwrap().available().unwrap();
         let mut messages = opening.iter();
@@ -106,7 +106,7 @@ fn recover(dir: &str) {
         w.commit().unwrap()
     };
     assert_eq!(index, 1);
-    assert_eq!(br.last_index(), 1);
+    assert_eq!(br.last_index().unwrap(), 1);
     let mut result = br.read(index).unwrap().available().unwrap();
     let mut messages = result.iter();
     for expected in GROUP {

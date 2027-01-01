@@ -5,7 +5,7 @@
 use std::ffi::CString;
 use std::marker::PhantomData;
 
-use crate::error::{map_rc, MmapError};
+use crate::error::{invalid, map_rc, MmapError};
 use crate::ffi;
 use crate::queue::QueueConfig;
 
@@ -34,9 +34,9 @@ impl IndexedBatchQueue {
     /// Create or open a batch queue with the given configuration.
     pub fn create(mut config: QueueConfig) -> Result<Self, MmapError> {
         let dir = CString::new(config.directory())
-            .map_err(|_| MmapError::Internal("directory contains null byte".into()))?;
+            .map_err(|_| invalid("directory contains a NUL byte"))?;
         let name = CString::new(config.queue_name())
-            .map_err(|_| MmapError::Internal("queue name contains null byte".into()))?;
+            .map_err(|_| invalid("queue name contains a NUL byte"))?;
 
         let write_rt = config.take_write_runtime();
         let read_rt = config.take_read_runtime();

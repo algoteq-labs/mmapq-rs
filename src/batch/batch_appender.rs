@@ -8,7 +8,7 @@ use std::marker::PhantomData;
 
 use crate::batch::uncommitted::UncommittedBatches;
 use crate::batch::BatchMessageIter;
-use crate::error::{checked_len, map_rc, MmapError};
+use crate::error::{checked_len, invalid, map_rc, MmapError};
 use crate::ffi;
 
 /// Batch appender. Thread-confined (`!Send + !Sync`).
@@ -59,7 +59,8 @@ impl IndexedBatchAppender {
     /// after rejoin. Returns the zero-based index of the committed batch,
     /// or `Err(InvalidArgument)` if the offset is not outstanding (never
     /// staged by this incarnation, already committed, a discarded batch,
-    /// above the last started batch) or has been overtaken by archiving.
+    /// above the last started batch), or `Err(Overtaken)` if archiving has
+    /// passed it: append the batch again from your own copy.
     pub fn commit_batch(&mut self, batch_offset: i64) -> Result<i64, MmapError> {
         // SAFETY: The live appender is exclusively borrowed. C encodes the numeric
         // offset; this operation does not dereference it as a Rust pointer.
@@ -128,6 +129,9 @@ impl IndexedBatchAppender {
     ///
     /// Returns the committed batch index, or an error code on failure.
     pub fn append_and_commit(&mut self, data: &[u8]) -> Result<i64, MmapError> {
+        if data.is_empty() {
+            return Err(invalid("a message cannot be empty"));
+        }
         let len = checked_len(data.len())?;
         // SAFETY: The live handle is exclusively borrowed; checked_len bounds
         // data's readable bytes, which C copies before returning.
@@ -175,10 +179,11 @@ impl BatchWriter<'_> {
     /// Append a message to the in-progress batch.
     ///
     /// Returns the zero-based message index within the batch.
-    /// Returns `Err(InvalidArgument)` if `data` is empty.
+    /// Returns `Err(InvalidArgument)` if `data` is empty, and
+    /// `Err(MessageTooLong)` if it exceeds `region_size - 4` bytes.
     pub fn append(&mut self, data: &[u8]) -> Result<i32, MmapError> {
         if data.is_empty() {
-            return Err(MmapError::InvalidArgument);
+            return Err(invalid("a message cannot be empty"));
         }
         let len = checked_len(data.len())?;
         // SAFETY: The live handle is exclusively borrowed; checked_len bounds
@@ -327,7 +332,7 @@ mod tests {
 
         let big = vec![0u8; 32768];
         let err = w.append(&big).unwrap_err();
-        assert!(matches!(err, MmapError::InvalidArgument));
+        assert!(matches!(err, MmapError::MessageTooLong));
 
         drop(w);
         drop(a);

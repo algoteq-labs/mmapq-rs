@@ -27,7 +27,7 @@
 use std::ffi::CStr;
 use std::marker::PhantomData;
 
-use crate::error::{map_rc, MmapError};
+use crate::error::{invalid, map_rc, MmapError};
 use crate::ffi;
 
 /// Batch queue archiver. Thread-confined (`!Send + !Sync`).
@@ -75,10 +75,15 @@ impl IndexedBatchArchiver {
     ///
     /// **No-op** when `index == current start_index`.
     ///
-    /// Returns `InvalidArgument` if `index` is outside `[0, 2^56 - 1]` or
-    /// if the queue is not archivable: it was created with
-    /// `archivable(false)`, and a queue keeps that setting when it is
-    /// reopened with `archivable(true)`. `archivable()` tells which.
+    /// Returns `NotArchivable` if the queue was created with
+    /// `archivable(false)`; a queue keeps that setting when it is reopened with
+    /// `archivable(true)`. Returns `InvalidArgument` if `index` is outside
+    /// `[0, 2^56 - 1]`, or if an undo covers too many files at once.
+    ///
+    /// **After any other error the start index may have moved already**, so keep
+    /// the snapshot for `index` and read the start index again. If it moved,
+    /// repeating the call does nothing; the next archive further on makes the
+    /// files reclaimable.
     ///
     /// While the queue cannot be opened the open's error is returned, as
     /// from `archivable()`: `FileNotFound` before the queue is created,
@@ -107,7 +112,7 @@ impl IndexedBatchArchiver {
     ///
     /// The scan matches directory entry names, without validating symlink
     /// targets. Keep the queue directory under library control. A lock or
-    /// enumeration failure returns `MmapError::Eio`. Correct the cause and
+    /// enumeration failure returns `MmapError::Eio { .. }`. Correct the cause and
     /// retry on this archiver. The listing
     /// is complete: a full result is re-listed with a larger array until it
     /// fits. The listing can fail with `MapTimedOut` if a live-header read
@@ -156,7 +161,7 @@ impl IndexedBatchArchiver {
     ///
     /// Errors: `InvalidArgument` if a path contains a NUL byte or there are more
     /// than `i32::MAX` marks (nothing is deleted); `MapTimedOut` if a live-header
-    /// read timed out during the re-list. `MmapError::Eio` during locking
+    /// read timed out during the re-list. `MmapError::Eio { .. }` during locking
     /// or directory enumeration prevents deletion. If an unlink fails,
     /// earlier deletions stand. Correct the cause and retry on this archiver.
     /// The retry re-lists and skips files already deleted.
@@ -165,8 +170,8 @@ impl IndexedBatchArchiver {
             .iter()
             .map(|s| std::ffi::CString::new(s.as_ref()))
             .collect::<Result<_, _>>()
-            .map_err(|_| MmapError::InvalidArgument)?;
-        let n = i32::try_from(marked.len()).map_err(|_| MmapError::InvalidArgument)?;
+            .map_err(|_| invalid("a file path contains a NUL byte"))?;
+        let n = i32::try_from(marked.len()).map_err(|_| invalid("more than i32::MAX files"))?;
         let mut ptrs: Vec<*mut libc::c_char> = cstrings
             .iter()
             .map(|c| c.as_ptr() as *mut libc::c_char)

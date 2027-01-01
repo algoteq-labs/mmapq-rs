@@ -59,13 +59,15 @@ The bindings provide ownership and error handling around the C API:
   so a panicking closure cannot leave the C library in a torn state or
   unwind across the FFI boundary (which would be undefined behavior).
 - **Errors are typed, not sentinels.** C return codes map to `MmapError`
-  variants — `InvalidArgument`, `QueueClosed`, `Corrupt`, `SchemaMismatch`,
+  variants — `InvalidArgument`, `MessageTooLong`, `Corrupt`, `SchemaMismatch`,
   `MapTimedOut`, `Eio`, `FileNotFound` and more — so "the data is damaged"
   (`Corrupt`), "fix the cause, then retry" (`Eio`: permission denied, a
   read-only or full filesystem), "not there" (`FileNotFound`) and "retry"
   (`MapTimedOut`) are distinguishable at the call site instead of being one
-  overloaded `-1`. [Error codes](https://github.com/algoteq-labs/mmapq/blob/main/doc/reference/error-codes.md)
-  lists every code and its variant.
+  overloaded `-1`. Moving a poller and asking for `start_index`, `last_index`
+  or `exists` return a `Result` too: a queue that cannot be read is never
+  reported as an empty one. [Error codes](https://github.com/algoteq-labs/mmapq/blob/main/doc/reference/error-codes.md)
+  lists every code, its variant, and what to do after it.
 - **Read outcomes are typed.** `read`, `read_first` and `read_last` on
   `IndexedReader` and `IndexedBatchReader` return a `#[must_use]`
   `ReadResult`: `Available(message)`, `EndOfStream` (not yet written —
@@ -114,7 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let index = appender.append(b"hello world")?;
 
     let mut poller = q.create_poller()?;
-    poller.move_to_index(index);
+    poller.move_to_index(index)?;
     poller.poll(|_index, _appender_id, data| {
         println!("Received: {:?}", std::str::from_utf8(data));
         NextMove::Advance

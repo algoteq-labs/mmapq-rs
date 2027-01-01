@@ -109,7 +109,7 @@ fn uncommitted_iter_rejoin_and_commit_validation() {
         off_b = a.append_uncommitted(b"msg-bb").unwrap();
         assert_eq!(off_b, 73); // 64 + 4 + 5
         // Committing an offset never written uncommitted is EINVAL.
-        assert!(matches!(a.commit(8), Err(MmapError::InvalidArgument)));
+        assert!(matches!(a.commit(8), Err(MmapError::InvalidArgument(_))));
     } // appender closes ("restart")
 
     let mut a = q.create_appender().unwrap();
@@ -130,7 +130,7 @@ fn uncommitted_iter_rejoin_and_commit_validation() {
     let idx = a.commit(off_a).unwrap();
     assert_eq!(idx, 1);
     // Already committed: EINVAL.
-    assert!(matches!(a.commit(off_a), Err(MmapError::InvalidArgument)));
+    assert!(matches!(a.commit(off_a), Err(MmapError::InvalidArgument(_))));
 }
 
 /// The staged path: complete_uncommitted stages without publishing;
@@ -162,8 +162,8 @@ fn batch_complete_uncommitted_then_commit_batch() {
     let idx = a.commit_batch(off).unwrap();
     assert_eq!(idx, 0);
     // Already committed: EINVAL. Never staged: EINVAL.
-    assert!(matches!(a.commit_batch(off), Err(MmapError::InvalidArgument)));
-    assert!(matches!(a.commit_batch(8), Err(MmapError::InvalidArgument)));
+    assert!(matches!(a.commit_batch(off), Err(MmapError::InvalidArgument(_))));
+    assert!(matches!(a.commit_batch(8), Err(MmapError::InvalidArgument(_))));
 
     let mut p = q.create_poller().unwrap();
     let mut messages: Vec<Vec<u8>> = Vec::new();
@@ -198,7 +198,7 @@ fn discarded_batch_reappears_in_recovery() {
             w.append(b"d2").unwrap();
         } // drop without commit: discard-only (never publish)
         // Discard is final in-session.
-        assert!(matches!(a.commit_batch(64), Err(MmapError::InvalidArgument)));
+        assert!(matches!(a.commit_batch(64), Err(MmapError::InvalidArgument(_))));
     } // "restart"
 
     let mut a = q.create_appender().unwrap();
@@ -313,7 +313,7 @@ fn batch_commit_batch_overtaken_is_rejected() {
 
     assert!(matches!(
         a.commit_batch(off_b1),
-        Err(MmapError::InvalidArgument)
+        Err(MmapError::Overtaken)
     ));
     // Never published: the archive moved start_index past B2 (idx 0), so a
     // fresh poller starts at 1 and sees EOS — nothing live remains.
@@ -403,13 +403,13 @@ fn batch_empty_commit_and_stage_rejected() {
     let mut a = q.create_appender().unwrap();
     {
         let w = a.start_batch().unwrap();
-        assert!(matches!(w.commit(), Err(MmapError::InvalidArgument)));
+        assert!(matches!(w.commit(), Err(MmapError::InvalidArgument(_))));
     }
     {
         let w = a.start_batch().unwrap();
         assert!(matches!(
             w.complete_uncommitted(),
-            Err(MmapError::InvalidArgument)
+            Err(MmapError::InvalidArgument(_))
         ));
     }
     // The lane is usable afterwards.

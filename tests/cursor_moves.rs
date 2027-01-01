@@ -81,13 +81,13 @@ fn single_move_to_start_lands_on_start_index() {
     let (q, _rt) = setup_single_archived("single_start");
 
     let mut p = q.create_poller().unwrap();
-    assert!(p.move_to_index(7), "move to a live index first");
-    assert!(p.move_to_start());
-    assert_eq!(p.start_index(), 5);
+    assert!(p.move_to_index(7).unwrap(), "move to a live index first");
+    p.move_to_start().unwrap();
+    assert_eq!(p.start_index().unwrap(), 5);
     assert_eq!(p.current_index(), 5);
-    assert!(!p.exists(4), "archived entry is not readable");
-    assert!(p.exists(5), "start_index entry is readable");
-    assert!(!p.exists(10), "not yet appended");
+    assert!(!p.exists(4).unwrap(), "archived entry is not readable");
+    assert!(p.exists(5).unwrap(), "start_index entry is readable");
+    assert!(!p.exists(10).unwrap(), "not yet appended");
 
     let mut delivered = -1;
     let r = p
@@ -125,13 +125,13 @@ fn single_move_to_index_refuses_archived_index() {
         }
     }
     let mut p = q.create_poller().unwrap();
-    assert!(p.move_to_index(2), "position below the later archive line");
+    assert!(p.move_to_index(2).unwrap(), "position below the later archive line");
 
     let mut arch = q.create_archiver().unwrap();
     arch.archive_up_to_index(5).unwrap();
     drop(arch);
 
-    assert!(!p.move_to_index(3), "an archived index is refused");
+    assert!(!p.move_to_index(3).unwrap(), "an archived index is refused");
     assert_eq!(p.current_index(), 2, "a refused move leaves the cursor");
 
     let mut handler_calls = 0;
@@ -152,7 +152,7 @@ fn single_move_to_index_then_end_delivers_appended_index() {
     let (q, _rt) = setup_single_archived("single_index_end");
 
     let mut p = q.create_poller().unwrap();
-    assert!(p.move_to_index(7));
+    assert!(p.move_to_index(7).unwrap());
     let mut delivered = -1;
     let r = p
         .poll(|idx, _aid, data| {
@@ -165,7 +165,7 @@ fn single_move_to_index_then_end_delivers_appended_index() {
     assert_eq!(r, PollResult::Advanced);
     assert_eq!(delivered, 7);
 
-    assert!(p.move_to_end());
+    p.move_to_end().unwrap();
     assert_eq!(p.current_index(), 10, "one past the last entry");
     let mut handler_calls = 0;
     let r = p
@@ -200,7 +200,7 @@ fn single_move_to_last_delivers_last_entry() {
     let (q, _rt) = setup_single_archived("single_last");
 
     let mut p = q.create_poller().unwrap();
-    assert!(p.move_to_last());
+    assert!(p.move_to_last().unwrap());
     assert_eq!(p.current_index(), 9);
     let mut delivered = -1;
     let r = p
@@ -223,13 +223,13 @@ fn batch_move_to_start_lands_on_start_index() {
     let (q, _rt) = setup_batch_archived("batch_start");
 
     let mut p = q.create_poller().unwrap();
-    assert!(p.move_to_index(7), "move to a live batch first");
-    assert!(p.move_to_start());
-    assert_eq!(p.start_index(), 5);
+    assert!(p.move_to_index(7).unwrap(), "move to a live batch first");
+    p.move_to_start().unwrap();
+    assert_eq!(p.start_index().unwrap(), 5);
     assert_eq!(p.current_batch_index(), 5);
-    assert!(!p.exists(4), "archived batch is not readable");
-    assert!(p.exists(5), "start_index batch is readable");
-    assert!(!p.exists(10), "batch not yet appended");
+    assert!(!p.exists(4).unwrap(), "archived batch is not readable");
+    assert!(p.exists(5).unwrap(), "start_index batch is readable");
+    assert!(!p.exists(10).unwrap(), "batch not yet appended");
 
     let mut delivered = -1;
     let r = p
@@ -269,13 +269,13 @@ fn batch_move_to_index_refuses_archived_index() {
         }
     }
     let mut p = q.create_poller().unwrap();
-    assert!(p.move_to_index(2), "position below the later archive line");
+    assert!(p.move_to_index(2).unwrap(), "position below the later archive line");
 
     let mut arch = q.create_archiver().unwrap();
     arch.archive_up_to_index(5).unwrap();
     drop(arch);
 
-    assert!(!p.move_to_index(3), "an archived batch index is refused");
+    assert!(!p.move_to_index(3).unwrap(), "an archived batch index is refused");
     assert_eq!(p.current_batch_index(), 2, "a refused move leaves the cursor");
 
     let mut handler_calls = 0;
@@ -296,7 +296,7 @@ fn batch_move_to_index_then_end_delivers_appended_batch() {
     let (q, _rt) = setup_batch_archived("batch_index_end");
 
     let mut p = q.create_poller().unwrap();
-    assert!(p.move_to_index(7));
+    assert!(p.move_to_index(7).unwrap());
     let mut delivered = -1;
     let r = p
         .poll(|bi, mut iter| {
@@ -310,7 +310,7 @@ fn batch_move_to_index_then_end_delivers_appended_batch() {
     assert_eq!(r, PollResult::Advanced);
     assert_eq!(delivered, 7);
 
-    assert!(p.move_to_end());
+    p.move_to_end().unwrap();
     assert_eq!(p.current_batch_index(), 10, "one past the last batch");
     let mut handler_calls = 0;
     let r = p
@@ -348,7 +348,7 @@ fn batch_move_to_last_existing_batch_delivers_last_batch() {
     let (q, _rt) = setup_batch_archived("batch_last_existing");
 
     let mut p = q.create_poller().unwrap();
-    assert!(p.move_to_last_existing_batch());
+    assert!(p.move_to_last_existing_batch().unwrap());
     assert_eq!(p.current_batch_index(), 9);
     let mut delivered = -1;
     let r = p
