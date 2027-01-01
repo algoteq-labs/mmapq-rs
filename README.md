@@ -1,6 +1,6 @@
 # mmapq
 
-[![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
+[![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](https://github.com/algoteq-labs/mmapq-rs/blob/main/LICENSE)
 
 **Rust bindings for [mmapq](https://github.com/algoteq-labs/mmapq)** — a persistent,
 indexed, replayable inter-process queue backed by memory-mapped files. No
@@ -53,7 +53,7 @@ The bindings provide ownership and error handling around the C API:
   `Iterator`: process each payload before advancing. No implicit payload
   copies, heap ownership, locks, or runtime borrow checks are introduced.
   This was source-breaking relative to 0.1.0 (changed in 0.2.0); see the
-  [0.2.0 release notes](RELEASE-NOTES-0.2.0.md).
+  [0.2.0 release notes](https://github.com/algoteq-labs/mmapq-rs/blob/main/RELEASE-NOTES-0.2.0.md).
 - **Poll closures are panic-safe.** A panic inside a poll handler is caught
   at the FFI boundary and re-raised after the C stack frame unwinds cleanly,
   so a panicking closure cannot leave the C library in a torn state or
@@ -428,7 +428,7 @@ and [elara](https://github.com/tools4j/elara).
 
 ## License
 
-BSD 3-Clause — see [LICENSE](LICENSE).
+BSD 3-Clause — see [LICENSE](https://github.com/algoteq-labs/mmapq-rs/blob/main/LICENSE).
 
 ## Platform
 
